@@ -26,7 +26,7 @@ Este documento es la fuente de verdad de la Fase 7. Si algo de lo que ves en el 
 Esta fase puede continuarse desde otra computadora y con otro agente. Antes de cualquier cambio, reanalizá el proyecto. No modifiques nada en este paso.
 
 1. **Git:** rama actual, `git status`, `git fetch --all --prune`, adelanto o atraso respecto de `origin/dev`, PRs fusionados (`git log --merges`), ramas ya fusionadas que se pueden borrar, y si hay commits en `dev` que no pasaron por PR.
-2. **Entorno:** `node -v` y `npm -v` contra el pin (`.nvmrc`, `engines`). Si no coinciden, no ejecutes `npm install`: avisá la diferencia. Nombres (no valores) de las variables en `.env` y `client/.env`, contra `.env.example`; en particular `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLOUDINARY_*` y las del admin del seed.
+2. **Entorno:** `node -v` y `npm -v` contra el pin (`.nvmrc`, `engines`). Si no coinciden, no ejecutes `npm install`: avisá la diferencia. Nombres (no valores) de las variables en `.env` y `client/.env`, contra `.env.example`; en particular `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `CLOUDINARY_*` y las del admin del seed.
 3. **Verificación:** `npm run lint`, `npm run format:check`, `npm test` y `npm run build`, con resultados y duración. Tamaño de los chunks del cliente en el build (el principal estaba en unos 451 kB, el formulario de contacto en unos 121 kB).
 4. **API de administración contra este plan (lo más importante):** leé `docs/api.md` y los esquemas Zod del servidor y verificá, ruta por ruta, lo de la sección 3. Respondé con evidencia:
    - ¿Existen los endpoints de administración de **mensajes de contacto** (listar, ver, marcar como leído, borrar)? ¿Qué campos tiene la tabla (estado de envío, leído, fecha, idioma)?
@@ -45,10 +45,10 @@ Esta fase puede continuarse desde otra computadora y con otro agente. Antes de c
 - Tests: 245 del cliente y 367 del servidor. No hay CI.
 - Node 24.22.1 fijado; `npm ci` para instalaciones limpias.
 - Cliente: React 19, Vite 8, Tailwind 4, react-router, TanStack Query, i18next, react-hook-form, zod, `@hookform/resolvers` 6.0.2, Vitest + Testing Library. El `apiClient` expone `get`, `post`, `put` y `delete`; manda `Content-Type` solo con body; reintenta solo GET ante fallos de red y 502/503/504 (máximo 2); `BASE_URL` fijo `/api/v1` (funciona con el proxy de Vite).
-- Autenticación del servidor (Fase 2): `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`. JWT en cookie `httpOnly` sin refresh; dura lo que diga `JWT_EXPIRES_IN_SECONDS` (no `JWT_EXPIRES_IN`), 8 horas por defecto. El login tiene límite de 5 intentos cada 15 minutos por IP (en memoria; reiniciar el servidor lo resetea). Respuesta única `INVALID_CREDENTIALS` (401) para email inexistente y contraseña incorrecta; sin una sesión válida, el 401 es `UNAUTHENTICATED`. `trust proxy` ya está en 1.
+- Autenticación del servidor (Fase 2): `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`. JWT en cookie `httpOnly` sin refresh; dura lo que diga `JWT_EXPIRES_IN_SECONDS`, 8 horas por defecto. El login tiene límite de 5 intentos cada 15 minutos por IP (en memoria; reiniciar el servidor lo resetea). Respuesta única `INVALID_CREDENTIALS` (401) para email inexistente y contraseña incorrecta; sin una sesión válida, el 401 es `UNAUTHENTICATED`. `trust proxy` ya está en 1.
 - Origen exacto: el navegador debe entrar por `http://localhost:5173`; con `127.0.0.1` los POST, PATCH y DELETE dan 403 `FORBIDDEN_ORIGIN`.
 - Cloudinary: la carpeta de desarrollo `portfolio/development` la comparten las dos computadoras.
-- `portfolio_dev` tiene el contenido de `db:seed-demo` (3 categorías, 18 tecnologías, 4 proyectos, 2 experiencias, 2 redes) y el admin del seed.
+- `portfolio_dev` tiene el contenido de `db:seed-demo` (18 tecnologías, 4 proyectos, 2 experiencias, 2 redes), 4 categorías (las del seed y una creada a mano que no se toca) y el admin del seed.
 
 ## 3. Contexto técnico: la API de administración
 
@@ -63,7 +63,7 @@ Resumen de lo construido en las fases 2 a 5 (según sus planes; `docs/api.md` ma
 | Redes sociales           | Listar, crear y editar. Se ocultan con `is_visible`, no se borran.                                                                                      |
 | Imágenes de proyectos    | `POST /projects/:id/images` (multipart, campo `image`, `altEs` y `altEn` opcionales), `PATCH` (`altEs`, `altEn`, `sortOrder`, `isCover`), `DELETE`.     |
 | Imágenes de experiencias | Igual, sin portada.                                                                                                                                     |
-| Mensajes de contacto     | A confirmar en el Paso 0.                                                                                                                               |
+| Mensajes de contacto     | Listar (paginado), ver, marcar como leído o no leído y borrar; filtro `?emailStatus=` en el PR 1b.                                                      |
 
 Reglas del servidor que el panel debe respetar y mostrar bien:
 
@@ -94,7 +94,7 @@ Reglas del servidor que el panel debe respetar y mostrar bien:
 Todas llevan una recomendación y el plan está escrito con ella.
 
 - **D1. Idioma del panel:** solo español. El contenido que se edita sí es bilingüe. Los textos del panel van en un módulo tipado (`features/admin/strings.ts`), fuera de i18next, así el panel no pesa en el sitio público ni toca el test de paridad de es/en.
-- **D2. Sesión vencida mientras editás:** la sesión dura 2 horas y no hay refresh. Si un guardado recibe 401, el panel muestra un diálogo para volver a iniciar sesión sin salir de la pantalla y reintenta el guardado, así no se pierde lo escrito. La alternativa más simple es redirigir al login (se perdería el formulario).
+- **D2. Sesión vencida mientras editás:** la sesión dura 8 horas por defecto (D-B) y no hay refresh; la duración en producción se decide en la Fase 9. Si un guardado recibe 401, el panel muestra un diálogo para volver a iniciar sesión sin salir de la pantalla y reintenta el guardado, así no se pierde lo escrito. La alternativa más simple es redirigir al login (se perdería el formulario).
 - **D3. Reordenar imágenes de forma atómica:** un endpoint nuevo por recurso (sección 6). Sin esto, ordenar con varios `PATCH` de `sortOrder` puede dejar el orden a medias si falla uno. Es el pendiente que `CLAUDE.md` dejó para esta fase.
 - **D4. Formulario bilingüe:** dos bloques, "Español" y "English", en dos columnas desde 1024 px y apilados debajo. Sin pestañas: se ve de un vistazo qué falta y evita el patrón ARIA de pestañas.
 - **D5. Mensajes de contacto:** si el servidor ya tiene los endpoints de administración, se usan. Si no, se agregan en un PR de servidor previo. Si hiciera falta una columna nueva (por ejemplo `read_at`), eso es un cambio de esquema y se consulta aparte.
@@ -103,8 +103,8 @@ Todas llevan una recomendación y el plan está escrito con ella.
 
 Resueltas por Agustín al aprobar el Paso 0:
 
-- **D-A. Envíos fallidos (resuelta: sí):** filtro opcional `?emailStatus=` en `GET /admin/contact-messages`, como PR 1b reducido (sección 6.2). Reemplaza la condición de la fila 1b de la sección 19: el PR 1b se hace.
-- **D-B. Duración de la sesión (resuelta):** quedan las 8 horas por defecto de `JWT_EXPIRES_IN_SECONDS`. Reemplaza las 2 horas que menciona D2; el diálogo de reautenticación se mantiene.
+- **D-A. Envíos fallidos (resuelta: sí):** filtro opcional `?emailStatus=` en `GET /admin/contact-messages`, como PR 1b reducido (sección 6.2).
+- **D-B. Duración de la sesión (resuelta):** quedan las 8 horas por defecto de `JWT_EXPIRES_IN_SECONDS`; el diálogo de reautenticación se mantiene.
 - **D-C. Orden en experiencias (resuelta):** el panel no muestra `sortOrder` en experiencias, porque hoy no cambia el orden.
 
 ## 6. Cambios de servidor (PR 1 y PR 1b)
@@ -166,7 +166,7 @@ Cambios en `apiClient` (los apruebas con este plan):
 
 - Agregar `patch`.
 - Cuerpo `FormData`: no se fija `Content-Type` (el navegador agrega el `boundary`).
-- `delete`: el servidor responde `200` con `data: null`, en el formato de siempre. No hace falta soporte de 204 ni su test de la sección 16.
+- `delete`: el servidor responde `200` con `data: null`, en el formato de siempre.
 - Gancho de 401 (sección 8). Los reintentos siguen siendo solo para GET. **POST, PATCH, PUT y DELETE nunca se reintentan solos.**
 - Los servicios de administración van aparte (`services/admin/`), un archivo por recurso con sus tipos. Los tipos del panel incluyen ambos idiomas (`titleEs`, `titleEn`, etc.), distintos de los públicos.
 
@@ -328,7 +328,7 @@ Estados de cada pantalla: cargando (`role="status"`), vacío («Todavía no hay 
 
 Mismas herramientas que la Fase 6 (Vitest, jsdom, Testing Library) y el mismo mecanismo de doble de `fetch`. Nada de red real.
 
-- **apiClient:** `patch`; `FormData` sin `Content-Type` fijo; 204; gancho de 401; ningún método distinto de GET se reintenta.
+- **apiClient:** `patch`; `FormData` sin `Content-Type` fijo; `DELETE` con `200` y `data: null`; gancho de 401; ningún método distinto de GET se reintenta.
 - **Sesión:** `ProtectedRoute` (carga, 401, ya logueado); login con 401, 429 y red; logout limpia la caché; el diálogo de reautenticación reintenta el guardado y no pierde el formulario.
 - **Ruteo:** `/admin` no lo captura `/:lang`; las pantallas del panel tienen `noindex`; el foco va al `h1`.
 - **Formularios:** validación por campo, resumen de errores con foco, 422 mapeado a campos con enlaces, 409 de slug, doble envío, `aria-disabled`.
@@ -371,7 +371,7 @@ Cada uno sale de `dev`, lleva sus tests y se aprueba por separado. Al terminar, 
 | --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0   | `chore/phase-7-plan`         | Guardar este plan en `docs/plan-fase-7.md` y poner la Fase 7 «en curso» en `CLAUDE.md`. Solo docs.                                                   |
 | 1   | `feature/images-reorder`     | Endpoint atómico de reordenamiento de imágenes (proyectos y experiencias), tests y `docs/api.md`.                                                    |
-| 1b  | `feature/admin-messages-api` | Solo si el Paso 0 muestra que faltan los endpoints de mensajes.                                                                                      |
+| 1b  | `feature/admin-messages-api` | Filtro `?emailStatus=` en los mensajes (D-A aprobado).                                                                                               |
 | 2   | `feature/admin-foundation`   | `apiClient` (`patch`, multipart, 401), ruteo lazy de `/admin`, sesión, login, layout del panel, primitivas, reautenticación, presupuesto del bundle. |
 | 3   | `feature/admin-catalog`      | Categorías, tecnologías, redes sociales y perfil. Fija los patrones de formularios y listas.                                                         |
 | 4   | `feature/admin-projects`     | Lista y formulario bilingüe de proyectos, tecnologías, publicar y despublicar, desactivar y reactivar. Sin imágenes.                                 |
@@ -391,8 +391,8 @@ El PR 8 deja `docs/prueba-manual-fase-7.md`. Agustín la ejecuta contra la API r
 1. **Login:** credenciales correctas y sesión persistente al recargar. El bloqueo por intentos fallidos (5 cada 15 minutos) va **al final de la guía** y se resetea reiniciando el servidor.
 2. **Sesión vencida:** con `JWT_EXPIRES_IN_SECONDS=60` en el `.env` local y el servidor reiniciado, editar un proyecto, esperar a que venza y guardar: debe aparecer el diálogo, reiniciar sesión y completar el guardado sin perder lo escrito. Después restaurar el valor.
 3. **Catálogo:** crear, editar y borrar (en uso y sin uso) categorías y tecnologías; perfil; redes (ocultar y mostrar).
-4. **Proyectos:** crear como borrador, error de slug repetido, intentar publicar incompleto (422 con lista), completar las dos traducciones y publicar, comprobar en el sitio público en español e inglés, despublicar, desactivar y reactivar.
-5. **Imágenes (escriben en Cloudinary de desarrollo):** subir válida, SVG (415), archivo de más de 10 MB (lo frena el panel antes de subirlo), imagen de menos de 10 MB y más de 50 megapíxeles (413), llegar al tope de 12 (409), portada, reordenar con teclado, textos alternativos, quitar la portada y ver cuál la reemplaza. Verificar el resultado en el sitio público.
+4. **Proyectos (la portada se sube a Cloudinary de desarrollo):** crear como borrador, error de slug repetido, intentar publicar incompleto (422 `INCOMPLETE_TRANSLATION` con la lista), completar las dos traducciones e intentar publicar sin portada (422 `MISSING_COVER`), subir la portada y publicar con éxito, comprobar en el sitio público en español e inglés, despublicar, desactivar y reactivar.
+5. **Imágenes (escriben en Cloudinary de desarrollo):** formato inválido (SVG, 415), archivo de más de 10 MB (lo frena el panel antes de subirlo), imagen de menos de 10 MB y más de 50 megapíxeles (413), llegar al tope de 12 (409), reordenar con teclado, textos alternativos y quitar la portada de un proyecto publicado y activo cuando es su única imagen (409 `COVER_REQUIRED`).
 6. **Experiencias:** alta, edición, publicación e imágenes.
 7. **Mensajes:** enviar uno desde el formulario público (gasta cupo del contacto), verlo en la bandeja, marcarlo, borrarlo. Si se prueba con Resend sin configurar, debe verse como envío fallido.
 8. **Transversales:** 360, 768 y 1280 px; solo teclado en los flujos principales; pasada con NVDA o Narrador (login, un formulario con errores, un diálogo, subir una imagen); consola sin errores.
