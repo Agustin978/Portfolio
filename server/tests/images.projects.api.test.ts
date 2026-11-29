@@ -7,6 +7,7 @@ import { createAdminSession } from './helpers/auth.js';
 import { fakeStorage } from './helpers/fakeStorage.js';
 import { gifBuffer, pngBuffer, svgBuffer, tinyImage } from './helpers/images.js';
 import {
+  attachImage,
   createCategory,
   createProject,
   createTestDb,
@@ -263,6 +264,119 @@ describe('PATCH /admin/projects/:id/images/:imageId', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('IMAGE_NOT_FOUND');
+  });
+});
+
+describe('PUT /admin/projects/:id/images/order', () => {
+  const reorder = (body: object, id = projectId) =>
+    request(app)
+      .put(`${base(id)}/order`)
+      .set('Cookie', cookie)
+      .send(body);
+
+  const links = (id = projectId) =>
+    db.projectImage.findMany({ where: { projectId: id }, orderBy: { imageId: 'asc' } });
+
+  const threeImages = async () => {
+    const a = await attachImage(db, projectId, { sortOrder: 0, altEs: 'Primera' });
+    const b = await attachImage(db, projectId, { sortOrder: 1, isCover: false });
+    const c = await attachImage(db, projectId, { sortOrder: 2, isCover: false });
+    return [a.id, b.id, c.id] as const;
+  };
+
+  it('requires a session and changes nothing without one', async () => {
+    const [a, b, c] = await threeImages();
+    const before = await links();
+
+    const res = await request(app)
+      .put(`${base()}/order`)
+      .send({ imageIds: [c, b, a] });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    expect(await links()).toEqual(before);
+  });
+
+  it('refuses a foreign Origin even with a session, and accepts the client one', async () => {
+    const [a, b, c] = await threeImages();
+    const before = await links();
+
+    const foreign = await reorder({ imageIds: [c, b, a] }).set('Origin', 'https://evil.example');
+
+    expect(foreign.status).toBe(403);
+    expect(foreign.body.error.code).toBe('FORBIDDEN_ORIGIN');
+    expect(await links()).toEqual(before);
+
+    const own = await reorder({ imageIds: [c, b, a] }).set('Origin', 'http://localhost:5173');
+    expect(own.status).toBe(200);
+  });
+
+  it('answers with the images in the new order, exactly as the project detail shows them', async () => {
+    const [a, b, c] = await threeImages();
+
+    const res = await reorder({ imageIds: [c, a, b] });
+    const detail = await request(app)
+      .get(`/api/v1/admin/projects/${projectId}`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({ count: 3 });
+    expect(res.body.data).toMatchObject([
+      { id: c, sortOrder: 0, isCover: false },
+      { id: a, sortOrder: 1, isCover: true, altEs: 'Primera' },
+      { id: b, sortOrder: 2, isCover: false },
+    ]);
+    expect(res.body.data).toEqual(detail.body.data.images);
+  });
+
+  it('answers 400 INVALID_IMAGE_ORDER and changes nothing when the set does not match', async () => {
+    const [a, b, c] = await threeImages();
+    const other = (await createProject(db, categoryId)).id;
+    const foreign = (await attachImage(db, other)).id;
+    const before = await links();
+    const otherBefore = await links(other);
+
+    for (const imageIds of [
+      [],
+      [c, b],
+      [c, b, b],
+      [c, b, a, a],
+      [c, b, foreign],
+      [c, b, a, foreign],
+      [c, b, 99999],
+    ]) {
+      const res = await reorder({ imageIds });
+      expect(res.status, JSON.stringify(imageIds)).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_IMAGE_ORDER');
+    }
+    expect(await links()).toEqual(before);
+    expect(await links(other)).toEqual(otherBefore);
+  });
+
+  it('answers 400 VALIDATION_ERROR for a malformed body', async () => {
+    const [a, b, c] = await threeImages();
+    const before = await links();
+
+    for (const body of [
+      {},
+      { imageIds: 'abc' },
+      { imageIds: [String(a), b, c] },
+      { imageIds: [0, b, c] },
+      { imageIds: [c, b, a], extra: true },
+    ]) {
+      const res = await reorder(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(await links()).toEqual(before);
+  });
+
+  it('404s for an unknown project and answers 400 for a bad id', async () => {
+    const missing = await reorder({ imageIds: [] }, 99999);
+
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe('PROJECT_NOT_FOUND');
+    expect((await reorder({ imageIds: [] }, 0)).status).toBe(400);
   });
 });
 

@@ -4,7 +4,14 @@ import { app } from '../src/app.js';
 import { createAdminSession } from './helpers/auth.js';
 import { fakeStorage } from './helpers/fakeStorage.js';
 import { tinyImage } from './helpers/images.js';
-import { createTestDb, resetDb, type TestDb } from './helpers/testDb.js';
+import {
+  attachImage,
+  createCategory,
+  createProject,
+  createTestDb,
+  resetDb,
+  type TestDb,
+} from './helpers/testDb.js';
 
 vi.mock('../src/shared/storage/index.js', async () => ({
   imageStorage: (await import('./helpers/fakeStorage.js')).fakeStorage,
@@ -51,6 +58,91 @@ const del = (imageId: number, id = experienceId) =>
   request(app)
     .delete(`${base(id)}/${imageId}`)
     .set('Cookie', cookie);
+
+describe('PUT /admin/experiences/:id/images/order', () => {
+  const reorder = (body: object, id = experienceId) =>
+    request(app)
+      .put(`${base(id)}/order`)
+      .set('Cookie', cookie)
+      .send(body);
+
+  const links = (id = experienceId) =>
+    db.experienceImage.findMany({ where: { experienceId: id }, orderBy: { imageId: 'asc' } });
+
+  const addImages = async (count: number, id = experienceId) => {
+    const ids: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const image = await db.image.create({
+        data: {
+          cloudinaryPublicId: `order-${id}-${i}`,
+          url: 'https://x.test/i.webp',
+          width: 1,
+          height: 1,
+        },
+      });
+      await db.experienceImage.create({
+        data: { experienceId: id, imageId: image.id, sortOrder: i },
+      });
+      ids.push(image.id);
+    }
+    return ids;
+  };
+
+  it('requires a session and refuses a foreign Origin, changing nothing', async () => {
+    const imageIds = (await addImages(2)).reverse();
+    const before = await links();
+
+    const anonymous = await request(app).put(`${base()}/order`).send({ imageIds });
+    const foreign = await reorder({ imageIds }).set('Origin', 'https://evil.example');
+
+    expect(anonymous.status).toBe(401);
+    expect(foreign.status).toBe(403);
+    expect(foreign.body.error.code).toBe('FORBIDDEN_ORIGIN');
+    expect(await links()).toEqual(before);
+  });
+
+  it('answers with the images in the new order, as the detail shows them, without isCover', async () => {
+    const [a, b, c] = (await addImages(3)) as [number, number, number];
+
+    const res = await reorder({ imageIds: [b, c, a] });
+    const detail = await request(app)
+      .get(`/api/v1/admin/experiences/${experienceId}`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toEqual({ count: 3 });
+    expect(res.body.data).toMatchObject([
+      { id: b, sortOrder: 0 },
+      { id: c, sortOrder: 1 },
+      { id: a, sortOrder: 2 },
+    ]);
+    expect(Object.keys(res.body.data[0])).not.toContain('isCover');
+    expect(res.body.data).toEqual(detail.body.data.images);
+  });
+
+  it('answers 400 INVALID_IMAGE_ORDER and changes nothing when the set does not match', async () => {
+    const [a, b] = (await addImages(2)) as [number, number];
+    const other = await newExperience();
+    const [foreign] = (await addImages(1, other)) as [number];
+    const project = await createProject(db, (await createCategory(db)).id);
+    const projectImage = (await attachImage(db, project.id)).id;
+    const before = await links();
+
+    for (const imageIds of [[b], [b, b], [b, a, a], [b, foreign], [b, projectImage]]) {
+      const res = await reorder({ imageIds });
+      expect(res.status, JSON.stringify(imageIds)).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_IMAGE_ORDER');
+    }
+    expect(await links()).toEqual(before);
+  });
+
+  it('404s for an unknown experience', async () => {
+    const res = await reorder({ imageIds: [] }, 99999);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('EXPERIENCE_NOT_FOUND');
+  });
+});
 
 describe('experience images', () => {
   it('requires a session', async () => {

@@ -4,7 +4,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { ok } from '../../shared/http/response.js';
 import { parseId, validate } from '../../shared/http/validate.js';
 import type { ImagesService } from './images.service.js';
-import { uploadImageBody, type UpdateImageInput } from './images.schemas.js';
+import { reorderImagesBody, uploadImageBody, type UpdateImageInput } from './images.schemas.js';
 import { IMAGE_FIELD } from './images.upload.js';
 
 // The PATCH schema is a parameter because only projects accept isCover.
@@ -30,6 +30,13 @@ export const createImagesController = (
       validate(updateBody, req.body),
     );
     res.json(ok(image));
+  },
+
+  async reorder(req: Request, res: Response) {
+    const ownerId = parseId(req.params.id);
+    const { imageIds } = validate(reorderImagesBody, req.body);
+    const images = await service.reorder(ownerId, imageIds);
+    res.json(ok(images, { count: images.length }));
   },
 
   async remove(req: Request, res: Response) {

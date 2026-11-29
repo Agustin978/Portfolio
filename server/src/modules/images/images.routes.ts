@@ -7,6 +7,7 @@ import { uploadImage } from './images.upload.js';
 export const createImagesAdminRouter = (controller: ImagesController) => {
   const router = Router({ mergeParams: true });
   router.post('/', uploadImage, controller.upload);
+  router.put('/order', controller.reorder);
   router.patch('/:imageId', controller.update);
   router.delete('/:imageId', controller.remove);
   return router;
