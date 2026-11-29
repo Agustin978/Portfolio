@@ -16,6 +16,13 @@ const limitReached = () =>
     `At most ${MAX_IMAGES_PER_OWNER} images are allowed here`,
   );
 
+const invalidOrder = () =>
+  new AppError(
+    400,
+    'INVALID_IMAGE_ORDER',
+    'imageIds must list every image exactly once: reload the images and try again',
+  );
+
 const messageOf = (error: unknown) =>
   typeof (error as { message?: unknown } | null)?.message === 'string'
     ? (error as { message: string }).message
@@ -124,6 +131,22 @@ export const createImagesService = ({
           },
           withCover,
         );
+      });
+    },
+
+    reorder(ownerId: number, imageIds: number[]) {
+      return repository.transaction(kind, ownerId, async (tx) => {
+        const links = await tx.list();
+        const requested = new Set(imageIds);
+        // With equal lengths, finding every current image also rules out repeated and foreign ids.
+        if (imageIds.length !== links.length || !links.every((l) => requested.has(l.id))) {
+          throw invalidOrder();
+        }
+
+        for (const [sortOrder, imageId] of imageIds.entries()) {
+          await tx.updateLink(imageId, { sortOrder });
+        }
+        return (await tx.list()).map((link) => toAdminImage(link, withCover));
       });
     },
 
