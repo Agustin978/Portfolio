@@ -45,7 +45,7 @@ Esta fase puede continuarse desde otra computadora y con otro agente. Antes de c
 - Tests: 245 del cliente y 367 del servidor. No hay CI.
 - Node 24.22.1 fijado; `npm ci` para instalaciones limpias.
 - Cliente: React 19, Vite 8, Tailwind 4, react-router, TanStack Query, i18next, react-hook-form, zod, `@hookform/resolvers` 6.0.2, Vitest + Testing Library. El `apiClient` expone `get`, `post`, `put` y `delete`; manda `Content-Type` solo con body; reintenta solo GET ante fallos de red y 502/503/504 (máximo 2); `BASE_URL` fijo `/api/v1` (funciona con el proxy de Vite).
-- Autenticación del servidor (Fase 2): `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`. JWT en cookie `httpOnly` de 2 horas sin refresh. El login tiene límite de 5 intentos cada 15 minutos por IP (en memoria; reiniciar el servidor lo resetea). Respuesta única `INVALID_CREDENTIALS` (401) para email inexistente y contraseña incorrecta. `trust proxy` ya está en 1.
+- Autenticación del servidor (Fase 2): `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`. JWT en cookie `httpOnly` sin refresh; dura lo que diga `JWT_EXPIRES_IN_SECONDS` (no `JWT_EXPIRES_IN`), 8 horas por defecto. El login tiene límite de 5 intentos cada 15 minutos por IP (en memoria; reiniciar el servidor lo resetea). Respuesta única `INVALID_CREDENTIALS` (401) para email inexistente y contraseña incorrecta; sin una sesión válida, el 401 es `UNAUTHENTICATED`. `trust proxy` ya está en 1.
 - Origen exacto: el navegador debe entrar por `http://localhost:5173`; con `127.0.0.1` los POST, PATCH y DELETE dan 403 `FORBIDDEN_ORIGIN`.
 - Cloudinary: la carpeta de desarrollo `portfolio/development` la comparten las dos computadoras.
 - `portfolio_dev` tiene el contenido de `db:seed-demo` (3 categorías, 18 tecnologías, 4 proyectos, 2 experiencias, 2 redes) y el admin del seed.
@@ -70,7 +70,7 @@ Reglas del servidor que el panel debe respetar y mostrar bien:
 - **Publicar:** pasar a `published` exige las dos traducciones completas; si no, 422 `INCOMPLETE_TRANSLATION` con la lista de campos que faltan. `published_at` se fija la primera vez. Despublicar vuelve a `draft`.
 - **Tecnologías de un proyecto:** `technologyIds: []` reemplaza el conjunto completo en una transacción.
 - **Errores:** slug repetido 409; id inexistente 404; `endedAt` anterior a `startedAt` 400; URLs solo `http(s)`; 400 con detalles de Zod.
-- **Imágenes:** JPEG, PNG y WebP (por contenido), máximo 5 MB y un archivo por request, tope de 12 por proyecto o experiencia (409 `IMAGE_LIMIT_REACHED`). Errores: 413 `IMAGE_TOO_LARGE`, 415 `UNSUPPORTED_IMAGE`, 400 si falta el archivo, 502 `IMAGE_UPLOAD_FAILED`, 503 `STORAGE_NOT_CONFIGURED`.
+- **Imágenes:** JPEG, PNG y WebP (por contenido), máximo 10 MB y 50 megapíxeles, un archivo por request, tope de 12 por proyecto o experiencia (409 `IMAGE_LIMIT_REACHED`). Errores: 413 `IMAGE_TOO_LARGE` (por peso o por megapíxeles), 415 `UNSUPPORTED_IMAGE`, 400 si falta el archivo, 502 `IMAGE_UPLOAD_FAILED`, 503 `STORAGE_NOT_CONFIGURED`.
 - **Portada:** un proyecto con imágenes tiene siempre exactamente una. La primera subida queda como portada. `isCover: true` en otra la mueve. `isCover: false` sobre la portada actual da 400. Si se quita la portada, la siguiente por `sortOrder` y luego por id pasa a serlo.
 - Los proyectos y experiencias **no se borran**: se desactivan. Editar algo desactivado está permitido.
 
@@ -84,7 +84,7 @@ Reglas del servidor que el panel debe respetar y mostrar bien:
 - Gestión de proyectos y de experiencias, con formulario bilingüe, publicar y despublicar, desactivar y reactivar.
 - Gestión de imágenes: subir, textos alternativos, portada, reordenar y quitar.
 - Bandeja de mensajes de contacto.
-- Inicio del panel con conteos simples (borradores, mensajes sin leer, mensajes con envío fallido).
+- Inicio del panel con conteos simples (borradores, mensajes sin leer, mensajes con envío fallido). Los dos conteos de mensajes salen de `meta.total`.
 - Dos cambios de servidor acotados (sección 6).
 
 **Fuera** (ver sección 22): cambio de contraseña, recuperación, refresh token, vista previa de borradores, arrastrar y soltar, editor de texto enriquecido, subida del CV, acciones en lote, SEO y auditoría completa de accesibilidad (Fase 8), cookies y dominios de producción (Fase 9).
@@ -101,7 +101,13 @@ Todas llevan una recomendación y el plan está escrito con ella.
 - **D6. Diseño:** el plan incluye bocetos (sección 10). Si Agustín quiere verlos como mockups HTML antes de codear, se preparan para la lista, el formulario de proyecto y la gestión de imágenes.
 - **D7. Dependencias:** ninguna nueva. Diálogos con el elemento nativo `<dialog>`, fechas con `<input type="date">`, sin librería de UI.
 
-## 6. Cambios de servidor (PR 1, y PR 1b si hace falta)
+Resueltas por Agustín al aprobar el Paso 0:
+
+- **D-A. Envíos fallidos (resuelta: sí):** filtro opcional `?emailStatus=` en `GET /admin/contact-messages`, como PR 1b reducido (sección 6.2). Reemplaza la condición de la fila 1b de la sección 19: el PR 1b se hace.
+- **D-B. Duración de la sesión (resuelta):** quedan las 8 horas por defecto de `JWT_EXPIRES_IN_SECONDS`. Reemplaza las 2 horas que menciona D2; el diálogo de reautenticación se mantiene.
+- **D-C. Orden en experiencias (resuelta):** el panel no muestra `sortOrder` en experiencias, porque hoy no cambia el orden.
+
+## 6. Cambios de servidor (PR 1 y PR 1b)
 
 **6.1 Reordenamiento atómico de imágenes (aprobado por D3).** Sin cambio de esquema.
 
@@ -113,15 +119,19 @@ Todas llevan una recomendación y el plan está escrito con ella.
 - Tests contra `portfolio_test`: orden válido, conjunto incompleto, repetidos, id ajeno, 401 sin sesión, atomicidad (si falla a la mitad no queda nada cambiado) y que el resto de las reglas (portada, tope) no se alteran. Actualizar `docs/api.md`.
 - El `PATCH` de `sortOrder` por imagen sigue existiendo, pero el panel no lo usa para reordenar.
 
-**6.2 Mensajes de contacto (PR 1b, solo si el Paso 0 muestra que faltan).**
+**6.2 Mensajes de contacto (PR 1b reducido, aprobado por D-A).** Sin cambios de esquema ni de respuestas.
 
-- Listar (más nuevos primero), ver uno, marcar como leído o no leído y borrar. Borrar de verdad está permitido para mensajes de contacto según `CLAUDE.md`.
-- Si la tabla ya tiene un campo para "leído", no hay migración. Si no, frená y consultá antes de tocar el esquema.
-- Los endpoints nunca devuelven más campos que los necesarios. Tests con 401 sin sesión.
+- El Paso 0 confirmó que ya existen los endpoints para listar (más nuevos primero), ver uno, marcar como leído o no leído y borrar. La tabla ya tiene `isRead`: no hay migración. Borrar de verdad está permitido para mensajes de contacto según `CLAUDE.md`.
+- La lista ya está paginada (20 por defecto, 100 como máximo), filtra por `isRead` y no trae el texto del mensaje, que se pide al abrirlo. `meta.total` cuenta las filas que cumplen el filtro, no las de la página.
+- El PR 1b solo agrega el filtro opcional `?emailStatus=pending|sent|failed`, validado con Zod (otro valor da 400 `VALIDATION_ERROR`). Se combina con `isRead` y con la paginación. Sin el filtro, todo sigue igual.
+- El inicio del panel usa `meta.total` para contar los sin leer (`?isRead=false`) y los fallidos (`?emailStatus=failed`).
+- Los endpoints nunca devuelven más campos que los necesarios. Tests: cada estado, combinación con `isRead`, `meta.total` con el filtro, valor inválido y 401 sin sesión. Actualizar `docs/api.md`.
 
 ## 7. Rutas y estructura del cliente
 
-- El panel vive bajo `/admin`, fuera de `/:lang`. Verificá que `/admin` no lo capture la ruta de idioma (el router debe declarar `/admin/*` antes, o la ruta de idioma debe validar `es|en`). Con test.
+- El panel vive bajo `/admin`, fuera de `/:lang`. Una ruta estática `/admin` tiene prioridad sobre `/:lang` sin importar el orden en que se declaren; dejá un test que lo confirme.
+- El panel fija `<html lang="es">`: `/admin` no trae idioma en la URL y, con el navegador en inglés, la detección lo dejaría en `en`.
+- Las consultas del panel usan su propia configuración, sin el `staleTime` de 5 minutos del sitio público. Al guardar se invalidan también las consultas públicas.
 - Todo el panel se carga con `React.lazy` a nivel de ruta. **Presupuesto:** el chunk principal del sitio público no crece más de ~2 kB (solo la ruta lazy); el panel va en chunks propios. Verificalo en el output del build en cada PR de cliente.
 - Rutas:
 
@@ -146,8 +156,8 @@ Todas llevan una recomendación y el plan está escrito con ella.
 - `credentials: 'include'` solo en las llamadas de administración (en desarrollo el proxy de Vite las hace del mismo origen).
 - `ProtectedRoute`: mientras `/me` carga, muestra un estado de carga accesible; con 401, redirige a `/admin/login` guardando la ruta de origen; ya logueado, `/admin/login` redirige al inicio.
 - Login: email y contraseña, `autocomplete="username"` y `current-password` (compatible con gestores de contraseñas), mostrar u ocultar contraseña con botón accesible. Errores: 401 con el mensaje único «Email o contraseña incorrectos» (nunca distingue cuál), 429 con «Demasiados intentos. Probá de nuevo en unos minutos», red con reintento. Sin enlace de «olvidé mi contraseña».
-- Logout: `POST /auth/logout`, limpia la caché de React Query (todo, no solo `me`) y redirige al login.
-- **401 en cualquier llamada de administración (D2):** un solo manejador en el `apiClient`. Si la sesión venció, se abre el diálogo de reautenticación; al volver a iniciar sesión se reintenta la acción que falló. Si el usuario cancela, va al login. Los formularios mantienen sus datos mientras tanto.
+- Logout: `POST /auth/logout`, limpia la caché de React Query (todo, no solo `me`) y redirige al login. Borra la cookie, pero no revoca el JWT (limitación conocida, sección 21).
+- **401 en cualquier llamada de administración (D2):** un solo manejador en el `apiClient`, que distingue los dos códigos: `INVALID_CREDENTIALS` (login) y `UNAUTHENTICATED` (sesión). El diálogo de reautenticación se abre solo con `UNAUTHENTICATED`, y nunca en el login ni en la primera carga de `/auth/me`. Al volver a iniciar sesión se reintenta la acción que falló; cada guardado se reintenta una sola vez. Si el usuario cancela, va al login. Los formularios mantienen sus datos mientras tanto.
 - Aviso de cambios sin guardar: `beforeunload` y, si el router lo permite, bloqueo de navegación interna con confirmación.
 
 ## 9. Cliente de API y errores
@@ -156,25 +166,36 @@ Cambios en `apiClient` (los apruebas con este plan):
 
 - Agregar `patch`.
 - Cuerpo `FormData`: no se fija `Content-Type` (el navegador agrega el `boundary`).
-- `delete` y respuestas sin contenido (204) sin romper el parseo.
+- `delete`: el servidor responde `200` con `data: null`, en el formato de siempre. No hace falta soporte de 204 ni su test de la sección 16.
 - Gancho de 401 (sección 8). Los reintentos siguen siendo solo para GET. **POST, PATCH, PUT y DELETE nunca se reintentan solos.**
 - Los servicios de administración van aparte (`services/admin/`), un archivo por recurso con sus tipos. Los tipos del panel incluyen ambos idiomas (`titleEs`, `titleEn`, etc.), distintos de los públicos.
 
 Errores: a diferencia del sitio público, el panel sí distingue códigos, pero siempre con textos propios en español (nunca muestra el mensaje crudo del servidor):
 
-| Respuesta                         | Qué muestra el panel                                                                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 400 con detalles de Zod           | Error en el campo correspondiente y resumen arriba                                                                |
-| 422 `INCOMPLETE_TRANSLATION`      | «Para publicar falta completar:» con la lista traducida a las etiquetas de los campos, cada una enlazada al campo |
-| 409 slug repetido                 | Error en el campo slug                                                                                            |
-| 409 categoría o tecnología en uso | «No se puede borrar: está en uso por N proyectos» (si el servidor da el dato)                                     |
-| 409 `IMAGE_LIMIT_REACHED`         | «Se alcanzó el máximo de 12 imágenes»                                                                             |
-| 413, 415                          | «La imagen pesa más de 5 MB» y «Formato no admitido (JPEG, PNG o WebP)»                                           |
-| 502 `IMAGE_UPLOAD_FAILED`         | «No se pudo subir la imagen. Probá de nuevo»                                                                      |
-| 503 `STORAGE_NOT_CONFIGURED`      | «El almacenamiento de imágenes no está configurado en este entorno»                                               |
-| 403 `FORBIDDEN_ORIGIN`            | «Acceso no permitido desde este origen»                                                                           |
-| 404                               | «Ya no existe» y vuelve a la lista                                                                                |
-| Red, timeout, 5xx                 | Mensaje con «Reintentar»                                                                                          |
+| Respuesta                                                                                                                                           | Qué muestra el panel                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400 con detalles de Zod                                                                                                                             | Error en el campo correspondiente y resumen arriba                                                                                                                                                       |
+| 422 `INCOMPLETE_TRANSLATION`                                                                                                                        | «Para publicar falta completar:» con la lista traducida a las etiquetas de los campos, cada una enlazada al campo                                                                                        |
+| 409 `SLUG_TAKEN`                                                                                                                                    | En el campo slug: «Ese slug ya está en uso». En proyectos, si `details.deactivated` es `true`: «Ese slug ya lo usa un proyecto desactivado»                                                              |
+| 409 `CATEGORY_IN_USE`                                                                                                                               | «No se puede borrar: la categoría está en uso (proyectos: N)», con `details.projects`, que incluye los desactivados                                                                                      |
+| 409 `TECHNOLOGY_IN_USE`                                                                                                                             | «No se puede borrar: la tecnología está en uso (proyectos: N, experiencias: M)», con `details.projects` y `details.experiences`                                                                          |
+| 409 `PLATFORM_TAKEN`                                                                                                                                | En el campo de la clave: «Ya existe una red con esa clave»                                                                                                                                               |
+| 422 `INVALID_REFERENCE`                                                                                                                             | En el campo que indica `details`: «La categoría elegida ya no existe» o «Alguna de las tecnologías elegidas ya no existe»                                                                                |
+| 409 `PROJECT_ALREADY_DEACTIVATED`, `EXPERIENCE_ALREADY_DEACTIVATED`                                                                                 | «Este proyecto ya estaba desactivado» o «Esta experiencia ya estaba desactivada», y recarga                                                                                                              |
+| 409 `PROJECT_NOT_DEACTIVATED`, `EXPERIENCE_NOT_DEACTIVATED`                                                                                         | «Este proyecto ya estaba activo» o «Esta experiencia ya estaba activa», y recarga                                                                                                                        |
+| 409 `COVER_REQUIRED`                                                                                                                                | «No se puede quitar la última imagen de un proyecto publicado y activo. Antes despublicalo o desactivalo». El botón «Quitar imagen» explica por qué                                                      |
+| 400 `CANNOT_UNSET_COVER`                                                                                                                            | «El proyecto necesita una portada. Para cambiarla, elegí otra imagen»                                                                                                                                    |
+| 409 `COVER_CONFLICT`                                                                                                                                | «La portada cambió al mismo tiempo. Revisá las imágenes y probá de nuevo», y recarga                                                                                                                     |
+| 400 `INVALID_BODY`                                                                                                                                  | «No se pudieron leer los datos enviados. Probá de nuevo»                                                                                                                                                 |
+| 409 `IMAGE_LIMIT_REACHED`                                                                                                                           | «Se alcanzó el máximo de 12 imágenes»                                                                                                                                                                    |
+| 413, 415                                                                                                                                            | «La imagen es demasiado grande (máximo 10 MB y 50 megapíxeles)» y «Formato no admitido (JPEG, PNG o WebP)»                                                                                               |
+| 502 `IMAGE_UPLOAD_FAILED`                                                                                                                           | «No se pudo subir la imagen. Probá de nuevo»                                                                                                                                                             |
+| 503 `STORAGE_NOT_CONFIGURED`                                                                                                                        | «El almacenamiento de imágenes no está configurado en este entorno»                                                                                                                                      |
+| 403 `FORBIDDEN_ORIGIN`                                                                                                                              | «Acceso no permitido desde este origen»                                                                                                                                                                  |
+| 404 `PROJECT_NOT_FOUND`, `EXPERIENCE_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `TECHNOLOGY_NOT_FOUND`, `SOCIAL_LINK_NOT_FOUND`, `CONTACT_MESSAGE_NOT_FOUND` | «Este proyecto ya no existe», «Esta experiencia ya no existe», «Esta categoría ya no existe», «Esta tecnología ya no existe», «Esta red ya no existe» o «Este mensaje ya no existe», y vuelve a la lista |
+| 404 `IMAGE_NOT_FOUND`                                                                                                                               | «Esta imagen ya no existe», y recarga las imágenes                                                                                                                                                       |
+| 404 `PROFILE_NOT_FOUND`                                                                                                                             | «El perfil todavía no existe: hay que correr el seed»                                                                                                                                                    |
+| Red, timeout, 5xx                                                                                                                                   | Mensaje con «Reintentar»                                                                                                                                                                                 |
 
 ## 10. Diseño
 
@@ -198,7 +219,9 @@ Estructura (≥ 1024 px: barra lateral; debajo, barra superior con botón de tex
 +---------------+-----------------------------------------------------------+
 ```
 
-Formulario de proyecto (los campos exactos salen de `docs/api.md`):
+La lista de proyectos trae `categoryId`; el nombre de la categoría sale de la consulta de categorías. La de experiencias no muestra `sortOrder`.
+
+Formulario de proyecto (los campos exactos salen de `docs/api.md`; «Destacado» es `isFeatured`, `false` por defecto):
 
 ```
 ← Proyectos
@@ -206,8 +229,8 @@ Editar proyecto · RUCVM        Estado: Borrador          [ Ver en el sitio ↗ 
 [ Resumen de errores, con enlaces a cada campo ]
 
 Datos generales
-  Slug [__________]  Categoría [ v ]  Orden [ 1 ]
-  Inicio [ fecha ]  Fin [ fecha ] (vacío = actualidad)
+  Slug [__________]  Categoría [ v ]  Orden [ 1 ]  [ ] Destacado
+  Inicio [ fecha ]  Fin [ fecha ] (vacío = actualidad, solo si hay inicio)
   Código (URL) [__________]   Demo (URL) [__________]
   Tecnologías  (casillas agrupadas por grupo)
 
@@ -232,30 +255,36 @@ Gestión de imágenes:
              [ Usar como portada ] [ Quitar imagen ]
 ```
 
-Bandeja de mensajes: lista con estado de lectura (los no leídos, en negrita y con la palabra «Nuevo», nunca solo color) y estado de envío («Enviado» o «El correo falló: este mensaje no te llegó por mail»). Detalle con nombre, email (enlace `mailto:`), fecha, idioma del visitante y el texto con los saltos de línea respetados.
+Bandeja de mensajes: lista paginada, sin el texto del mensaje, con estado de lectura (los no leídos, en negrita y con la palabra «Nuevo», nunca solo color) y estado de envío (`pending`: «Envío pendiente»; `sent`: «Enviado»; `failed`: «No se confirmó el envío por correo». Nunca «no te llegó»: con `timeout` el correo pudo haber salido). Detalle con nombre, email (enlace `mailto:`), fecha, idioma del visitante y el texto con los saltos de línea respetados.
 
 Estados de cada pantalla: cargando (`role="status"`), vacío («Todavía no hay proyectos» con el botón de crear), error con «Reintentar» y éxito. Los avisos de éxito van en una región `role="status"` y los errores bloqueantes en `role="alert"`.
 
 ## 11. Formularios y reglas de contenido
 
 - `react-hook-form` + `zod` con `zodResolver`, modo `onTouched`. Los esquemas replican los límites del servidor (que sigue siendo la autoridad; la duplicación se documenta).
+- **Límites de texto**, aplicados en Zod y con contador visible:
+  - Proyecto: slug 80, título 160, resumen 400 y descripción 8000.
+  - Experiencia: empresa, lugar y rol 120; descripción 4000.
+  - Textos alternativos: 300.
 - Resumen de errores al enviar: un bloque con `role="alert"` y enlaces a cada campo; el foco va al resumen. Cada campo inválido tiene `aria-invalid` y `aria-describedby`.
 - Botones de envío con `aria-disabled` mientras guardan (no `disabled`, para no perder el foco) y sin doble envío.
-- **Slug:** se propone automáticamente desde el título en español (minúsculas, sin tildes, guiones) mientras el proyecto no se haya guardado; después no se toca solo. Si se cambia el slug de uno **publicado**, el panel avisa que el enlace público cambia.
-- **Publicar:** botón aparte de guardar. Si el servidor responde 422, se muestra la lista de campos faltantes. Mientras falte una traducción, junto al título de cada bloque de idioma se indica «Incompleto». Si el Paso 0 muestra que el servidor no exige portada, el panel igual avisa («Este proyecto no tiene portada») antes de publicar y deja decidir.
+- **Slug:** se propone automáticamente desde el título en español (minúsculas, sin tildes, guiones) mientras el proyecto no se haya guardado; después no se toca solo. Tras la primera publicación queda bloqueado (409 `SLUG_LOCKED`), aunque el proyecto vuelva a borrador: el campo es de solo lectura, con la explicación «El slug no se puede cambiar porque el proyecto ya se publicó».
+- **Publicar:** botón aparte de guardar. Si el servidor responde 422, se muestra la lista de campos faltantes. Mientras falte una traducción, junto al título de cada bloque de idioma se indica «Incompleto».
+- **Portada obligatoria:** el servidor responde 422 `MISSING_COVER` al publicar sin portada (después de controlar las traducciones) y al reactivar un proyecto publicado sin portada. El panel bloquea la acción con «Este proyecto necesita una portada. Subí una imagen antes de publicarlo o reactivarlo», que remite a las imágenes. El PR 4 no puede publicar proyectos nuevos hasta el PR 5 (los del seed con portada sí) y lo muestra con ese mensaje.
 - **Desactivar y reactivar:** con diálogo de confirmación que nombra el elemento. El texto aclara que no se borra y que deja de verse en el sitio. Los desactivados se ven con «Mostrar desactivados» y se pueden editar.
-- **Orden:** campo numérico `sortOrder` en los formularios (pocos registros; sin arrastrar).
-- **Fechas:** `<input type="date">`; se envían como `YYYY-MM-DD`. Fin vacío significa actualidad.
+- **Orden:** campo numérico `sortOrder` en los formularios (pocos registros; sin arrastrar), salvo en experiencias, que no lo muestran (D-C).
+- **Experiencias:** `company` y `startDate` son obligatorios.
+- **Fechas:** `<input type="date">`; se envían como `YYYY-MM-DD`. En experiencias, fin vacío significa actualidad. En proyectos, solo si hay inicio, y el formulario lo indica.
 - **URLs:** solo `http(s)`; el panel valida antes de enviar.
-- **Perfil:** un único formulario con ambos idiomas; el CV es solo una URL (no hay subida de archivos).
+- **Perfil:** un único formulario con ambos idiomas; el CV son solo dos URLs, `cvUrlEs` y `cvUrlEn` (no hay subida de archivos).
 - **Redes:** la clave («github», «linkedin», otras) con las claves que ya conoce el sitio, URL, orden y casilla «Visible». Nunca se borran.
-- **Categorías y tecnologías:** el botón de borrar maneja el 409 con un mensaje claro y el alta/edición con sus campos.
+- **Categorías y tecnologías:** el botón de borrar maneja el 409 con un mensaje claro y el alta/edición con sus campos. Las tecnologías incluyen `skillGroup` y `showInSkills`.
 - Un recurso nuevo se crea primero como borrador; recién entonces se habilitan las imágenes.
 
 ## 12. Imágenes
 
 - Selector de archivos nativo (`<input type="file" accept="image/jpeg,image/png,image/webp" multiple>`) con etiqueta visible. El arrastrar y soltar queda fuera.
-- Antes de subir, validación rápida del lado del cliente de tipo y peso (5 MB) con el mismo mensaje que el servidor; el servidor sigue siendo la autoridad.
+- Antes de subir, validación rápida del lado del cliente de tipo y peso (10 MB), con los mismos textos de la sección 9; los megapíxeles los controla el servidor, que sigue siendo la autoridad.
 - **Subida en secuencia**, una por una (el servidor acepta un archivo por request y así se conserva el orden y se limita el daño ante un fallo). Cada archivo muestra su estado: en cola, subiendo, listo o error con motivo y «Reintentar». Los que fallan no frenan a los demás. Se corta al llegar al tope de 12.
 - Miniaturas con `imageUrl()` (ancho 400) y `width`/`height` reales, sin saltos de layout.
 - **Textos alternativos:** campos ES y EN por imagen con botón «Guardar textos» propio. Son opcionales, pero el panel marca «Sin texto alternativo» como recordatorio.
@@ -266,11 +295,12 @@ Estados de cada pantalla: cargando (`role="status"`), vacío («Todavía no hay 
 
 ## 13. Mensajes de contacto
 
-- Lista de más nuevos a más viejos, sin paginación a menos que el servidor la ofrezca. Filtros simples: «Sin leer» y «Con envío fallido».
+- Lista de más nuevos a más viejos, paginada (20 por defecto, 100 como máximo) y sin el texto del mensaje, que se pide al abrirlo. Filtros simples: «Sin leer» (`?isRead=false`) y «Con envío fallido» (`?emailStatus=failed`, del PR 1b). La cantidad sin leer sale de `meta.total`.
+- Estado de envío: «Envío pendiente» (`pending`), «Enviado» (`sent`) y «No se confirmó el envío por correo» (`failed`). Nunca «no te llegó»: con `timeout` el correo pudo haber salido.
 - Abrir un mensaje no lo marca como leído por sí solo: hay un botón explícito «Marcar como leído / no leído» (evita cambios de estado por navegar con el teclado o por una carga accidental).
 - Borrado real con confirmación («Esta acción no se puede deshacer»).
 - **Seguridad del contenido:** el texto del visitante se renderiza siempre como texto plano (nunca `dangerouslySetInnerHTML`, nunca convertir a enlaces automáticamente). El email se muestra como texto y en un `mailto:` construido con el valor escapado.
-- Un mensaje con envío fallido es información importante: el correo no llegó. Se muestra de forma visible (texto, no solo color) y cuenta en el inicio del panel.
+- Un mensaje con envío fallido es información importante: no se confirmó que el correo haya salido. Se muestra de forma visible (texto, no solo color) y cuenta en el inicio del panel.
 
 ## 14. Accesibilidad
 
@@ -286,6 +316,7 @@ Estados de cada pantalla: cargando (`role="status"`), vacío («Todavía no hay 
 ## 15. Seguridad
 
 - Cookie `httpOnly`: el JS del cliente nunca ve el token. No se guarda nada sensible en `localStorage`, ni en la URL, ni en la consola.
+- El logout borra la cookie, pero no revoca el JWT: una copia del token sirve hasta que vence (`JWT_EXPIRES_IN_SECONDS`, 8 horas por defecto) o hasta que se rota la contraseña con el seed. Es una limitación conocida.
 - El panel nunca registra contraseñas, ni contenido de mensajes, ni datos de la sesión en la consola.
 - CSRF: la cookie lleva `SameSite` y el servidor tiene la guardia de origen exacto para los métodos que cambian datos. Los tests del cliente no deben debilitarla.
 - Mensajes de login que no revelan si el email existe.
@@ -358,14 +389,14 @@ Capturas por PR de cliente (interceptando la API, sin escribir datos): celular y
 El PR 8 deja `docs/prueba-manual-fase-7.md`. Agustín la ejecuta contra la API real, en el navegador, en `http://localhost:5173`. Orden pensado para no gastar cupos de más:
 
 1. **Login:** credenciales correctas y sesión persistente al recargar. El bloqueo por intentos fallidos (5 cada 15 minutos) va **al final de la guía** y se resetea reiniciando el servidor.
-2. **Sesión vencida:** con `JWT_EXPIRES_IN` corto en el `.env` local (por ejemplo 1 minuto) y el servidor reiniciado, editar un proyecto, esperar a que venza y guardar: debe aparecer el diálogo, reiniciar sesión y completar el guardado sin perder lo escrito. Después restaurar el valor.
+2. **Sesión vencida:** con `JWT_EXPIRES_IN_SECONDS=60` en el `.env` local y el servidor reiniciado, editar un proyecto, esperar a que venza y guardar: debe aparecer el diálogo, reiniciar sesión y completar el guardado sin perder lo escrito. Después restaurar el valor.
 3. **Catálogo:** crear, editar y borrar (en uso y sin uso) categorías y tecnologías; perfil; redes (ocultar y mostrar).
 4. **Proyectos:** crear como borrador, error de slug repetido, intentar publicar incompleto (422 con lista), completar las dos traducciones y publicar, comprobar en el sitio público en español e inglés, despublicar, desactivar y reactivar.
-5. **Imágenes (escriben en Cloudinary de desarrollo):** subir válida, SVG (415), archivo de más de 5 MB (413), llegar al tope de 12 (409), portada, reordenar con teclado, textos alternativos, quitar la portada y ver cuál la reemplaza. Verificar el resultado en el sitio público.
+5. **Imágenes (escriben en Cloudinary de desarrollo):** subir válida, SVG (415), archivo de más de 10 MB (lo frena el panel antes de subirlo), imagen de menos de 10 MB y más de 50 megapíxeles (413), llegar al tope de 12 (409), portada, reordenar con teclado, textos alternativos, quitar la portada y ver cuál la reemplaza. Verificar el resultado en el sitio público.
 6. **Experiencias:** alta, edición, publicación e imágenes.
 7. **Mensajes:** enviar uno desde el formulario público (gasta cupo del contacto), verlo en la bandeja, marcarlo, borrarlo. Si se prueba con Resend sin configurar, debe verse como envío fallido.
 8. **Transversales:** 360, 768 y 1280 px; solo teclado en los flujos principales; pasada con NVDA o Narrador (login, un formulario con errores, un diálogo, subir una imagen); consola sin errores.
-9. **Cierre:** logout (la sesión queda inválida: `GET /auth/me` da 401) y el bloqueo por intentos fallidos.
+9. **Cierre:** logout (el navegador ya no tiene la cookie y `GET /auth/me` da 401; el JWT no se revoca, limitación conocida) y el bloqueo por intentos fallidos.
 
 **Cierre de la fase:**
 
@@ -377,10 +408,12 @@ El PR 8 deja `docs/prueba-manual-fase-7.md`. Agustín la ejecuta contra la API r
 
 ## 21. Riesgos y avisos
 
-- **Sesión de 2 horas sin refresh:** de ahí el diálogo de reautenticación. Si resultara molesto, se evalúa subir la duración o agregar refresh en otra fase.
+- **Sesión de 8 horas por defecto (`JWT_EXPIRES_IN_SECONDS`) sin refresh:** de ahí el diálogo de reautenticación. Si resultara molesto, se evalúa subir la duración o agregar refresh en otra fase.
+- **El logout no revoca el JWT:** solo borra la cookie (limitación conocida, sección 15).
 - **Límite de login en memoria:** se resetea al reiniciar el servidor. En Render se reinicia con cada deploy o cuando la instancia se duerme (aceptable).
 - **Origen exacto:** entrar por `http://localhost:5173`. Con `127.0.0.1` las escrituras dan 403.
-- **Cambiar el slug de un proyecto publicado** rompe el enlace público: el panel avisa.
+- **Slug bloqueado tras la primera publicación** (409 `SLUG_LOCKED`): conviene revisarlo antes de publicar. Después, el campo es de solo lectura.
+- **Portada obligatoria** (422 `MISSING_COVER`): sin portada no se puede publicar un proyecto ni reactivar uno publicado. Por eso el PR 4 no puede publicar proyectos nuevos hasta el PR 5; los del seed con portada, sí.
 - **Cuota de Cloudinary:** cada prueba de subida cuenta. Usar imágenes de prueba livianas y quitar las que sobren (el borrado libera el archivo).
 - **Contenido real:** el panel local escribe en `portfolio_dev`. Nada de lo que se cargue acá viaja a producción solo (ver sección 22).
 - **Cookies entre dominios (Fase 9):** el panel es la primera función que depende de la cookie de sesión. Con el sitio en Cloudflare Pages y la API en Render, en dominios distintos, `SameSite=None; Secure` puede fallar en Safari y en navegadores que bloquean cookies de terceros. Las salidas son un dominio propio con subdominios, o que Cloudflare Pages reenvíe `/api` a Render para que sea mismo origen. Conviene decidirlo antes del despliegue.
@@ -390,4 +423,5 @@ El PR 8 deja `docs/prueba-manual-fase-7.md`. Agustín la ejecuta contra la API r
 
 - **Fase 8:** CI (`.github/`), SEO y prerender del sitio público, auditoría completa de accesibilidad (incluido el panel), Lighthouse, Geist autoalojada, evaluar `@hookform/resolvers` 7, confirmar en Chrome y Firefox el aviso de Edge sobre el almacenamiento de `res.cloudinary.com`.
 - **Fase 9:** `BASE_URL` configurable, cookies de sesión entre dominios, dominio de Resend, `_redirects`, CSP y cabeceras (`frame-ancestors`, `X-Robots-Tag` en `/admin`), `NODE_VERSION` en el hosting, ping para evitar el arranque en frío, verificación de `trust proxy` con Render, `HOST=0.0.0.0` en Render, sin depender de scripts de postinstall, y **cómo se carga el contenido real en producción** (por el panel contra la API de producción, ya que la base local no se migra).
+- **Fase 9:** Antes de fusionar `dev` en `main`, revertir en `main` el commit `5477e9f` (PR #17, merge `0dca21c`), que revirtió el PR #16 (merge `9b0a9db`). Sin eso, el merge deja `main` sin los archivos ya revertidos. Hasta entonces, no fusionar `main` en `dev` ni usar «Update branch» en un PR de `dev` a `main`.
 - **Otras fases o nunca:** cambio de contraseña y recuperación (hoy se resuelve re-corriendo el seed), refresh token, doble factor, vista previa de borradores (hoy: publicar, mirar y despublicar), arrastrar y soltar, editor enriquecido o Markdown, subida del CV, acciones en lote, registro de auditoría.
