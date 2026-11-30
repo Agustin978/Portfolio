@@ -62,6 +62,7 @@ export const adminListQuery = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  emailStatus: z.enum(['pending', 'sent', 'failed']).optional(),
   limit: positiveInt(LIST_LIMIT_MAX).default(LIST_LIMIT_DEFAULT),
   page: positiveInt(1_000_000).default(1),
 });

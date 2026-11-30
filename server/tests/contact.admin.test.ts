@@ -129,6 +129,120 @@ describe('GET /admin/contact-messages', () => {
     expect(read.body.meta.total).toBe(1);
     expect((await get(`${BASE}?isRead=maybe`)).status).toBe(400);
   });
+
+  describe('emailStatus filter', () => {
+    // Newest first: failed (unread), failed (read), sent (unread), sent (read), pending (unread),
+    // failed (unread).
+    const seedMixed = async () => {
+      const rows = [
+        { name: 'failed-old', emailStatus: 'failed', isRead: false },
+        { name: 'pending', emailStatus: 'pending', isRead: false },
+        { name: 'sent-read', emailStatus: 'sent', isRead: true },
+        { name: 'sent-unread', emailStatus: 'sent', isRead: false },
+        { name: 'failed-read', emailStatus: 'failed', isRead: true },
+        { name: 'failed-new', emailStatus: 'failed', isRead: false },
+      ] as const;
+      await db.contactMessage.createMany({
+        data: rows.map((row, i) => ({
+          ...row,
+          email: 'v@example.com',
+          message: 'A message body',
+          createdAt: new Date(Date.UTC(2026, 9, 1, 0, i)),
+        })),
+      });
+    };
+    const names = (res: { body: { data: { name: string }[] } }) => res.body.data.map((m) => m.name);
+
+    it('requires a session', async () => {
+      const res = await request(app).get(`${BASE}?emailStatus=failed`);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    });
+
+    it.each([
+      ['pending', ['pending']],
+      ['sent', ['sent-unread', 'sent-read']],
+      ['failed', ['failed-new', 'failed-read', 'failed-old']],
+    ])('returns and counts only the %s messages', async (emailStatus, expected) => {
+      await seedMixed();
+
+      const res = await get(`${BASE}?emailStatus=${emailStatus}`);
+
+      expect(res.status).toBe(200);
+      expect(names(res)).toEqual(expected);
+      expect(res.body.meta).toEqual({
+        count: expected.length,
+        total: expected.length,
+        page: 1,
+        limit: 20,
+      });
+    });
+
+    it('combines with isRead', async () => {
+      await seedMixed();
+
+      const unread = await get(`${BASE}?emailStatus=failed&isRead=false`);
+      const read = await get(`${BASE}?emailStatus=failed&isRead=true`);
+      const none = await get(`${BASE}?emailStatus=pending&isRead=true`);
+
+      expect(names(unread)).toEqual(['failed-new', 'failed-old']);
+      expect(unread.body.meta.total).toBe(2);
+      expect(names(read)).toEqual(['failed-read']);
+      expect(read.body.meta.total).toBe(1);
+      expect(none.status).toBe(200);
+      expect(none.body.data).toEqual([]);
+      expect(none.body.meta).toEqual({ count: 0, total: 0, page: 1, limit: 20 });
+    });
+
+    it('pages within the filter, with the filtered total even with a limit of 1', async () => {
+      await seedMixed();
+
+      const first = await get(`${BASE}?emailStatus=failed&limit=1`);
+      const third = await get(`${BASE}?emailStatus=failed&limit=1&page=3`);
+      const combined = await get(`${BASE}?emailStatus=failed&isRead=false&limit=1&page=2`);
+
+      expect(names(first)).toEqual(['failed-new']);
+      expect(first.body.meta).toEqual({ count: 1, total: 3, page: 1, limit: 1 });
+      expect(names(third)).toEqual(['failed-old']);
+      expect(third.body.meta).toEqual({ count: 1, total: 3, page: 3, limit: 1 });
+      expect(names(combined)).toEqual(['failed-old']);
+      expect(combined.body.meta).toEqual({ count: 1, total: 2, page: 2, limit: 1 });
+    });
+
+    it('returns every status without the filter, with the same fields as with it', async () => {
+      await seedMixed();
+
+      const all = await get(BASE);
+      const filtered = await get(`${BASE}?emailStatus=failed`);
+
+      expect(names(all)).toEqual([
+        'failed-new',
+        'failed-read',
+        'sent-unread',
+        'sent-read',
+        'pending',
+        'failed-old',
+      ]);
+      expect(all.body.meta).toEqual({ count: 6, total: 6, page: 1, limit: 20 });
+      expect(filtered.body.data[0]).toEqual(all.body.data[0]);
+    });
+
+    it('answers 400 VALIDATION_ERROR for an invalid value', async () => {
+      for (const bad of [
+        'emailStatus=other',
+        'emailStatus=FAILED',
+        'emailStatus=',
+        'emailStatus=failed,sent',
+        'emailStatus=failed&emailStatus=sent',
+      ]) {
+        const res = await get(`${BASE}?${bad}`);
+        expect(res.status, bad).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(Object.keys(res.body.error.details)).toEqual(['emailStatus']);
+      }
+    });
+  });
 });
 
 describe('GET /admin/contact-messages/:id', () => {
