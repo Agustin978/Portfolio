@@ -3,6 +3,7 @@ import {
   atLeastOneField,
   atLeastOneFieldMessage,
   nullableText,
+  positiveIdSchema,
   sortOrderSchema,
 } from '../../shared/validation/fields.js';
 
@@ -26,6 +27,10 @@ export const updateExperienceImageBody = z
   .strictObject({ ...altShape, sortOrder: sortOrderSchema })
   .partial()
   .refine(atLeastOneField, atLeastOneFieldMessage);
+
+// Not the shared idListSchema: that one drops repeated ids, and here a repeat must be rejected.
+// Whether the ids match the owner's images is checked by the service, under the lock.
+export const reorderImagesBody = z.strictObject({ imageIds: z.array(positiveIdSchema) });
 
 export type UploadImageInput = z.output<typeof uploadImageBody>;
 export type UpdateImageInput = z.output<typeof updateProjectImageBody>;

@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createImagesRepository } from '../src/modules/images/images.repository.js';
+import {
+  createImagesRepository,
+  type ImagesRepository,
+} from '../src/modules/images/images.repository.js';
 import { createImagesService } from '../src/modules/images/images.service.js';
 import { fakeStorage } from './helpers/fakeStorage.js';
 import { jpegBuffer, tinyImage } from './helpers/images.js';
@@ -257,6 +260,184 @@ describe('update', () => {
     await expect(service.update(99999, image.id, { sortOrder: 1 })).rejects.toMatchObject({
       code: 'PROJECT_NOT_FOUND',
     });
+  });
+});
+
+describe('reorder', () => {
+  const projectLinks = (projectId: number) =>
+    db.projectImage.findMany({
+      where: { projectId },
+      select: { imageId: true, sortOrder: true, isCover: true },
+      orderBy: { imageId: 'asc' },
+    });
+  const experienceLinks = (experienceId: number) =>
+    db.experienceImage.findMany({
+      where: { experienceId },
+      select: { imageId: true, sortOrder: true },
+      orderBy: { imageId: 'asc' },
+    });
+  const idsOf = async (projectId: number) => (await projectLinks(projectId)).map((l) => l.imageId);
+
+  const newExperienceWithImages = async (count: number) => {
+    const { id } = await db.experience.create({
+      data: { company: 'Acme', startDate: new Date('2024-01-01') },
+    });
+    for (let i = 0; i < count; i++) {
+      const image = await db.image.create({
+        data: {
+          cloudinaryPublicId: `exp-${id}-${i}`,
+          url: 'https://x.test/i.webp',
+          width: 1,
+          height: 1,
+        },
+      });
+      await db.experienceImage.create({
+        data: { experienceId: id, imageId: image.id, sortOrder: i },
+      });
+    }
+    return id;
+  };
+
+  // The real repository, except that the second link update fails. It records the order seen
+  // inside the transaction just before failing, to prove the first update had been applied.
+  const failingOnSecondUpdate = () => {
+    const real = repository();
+    const seen: { id: number; sortOrder: number }[] = [];
+    let updates = 0;
+    const broken: ImagesRepository = {
+      ...real,
+      transaction: (kind, ownerId, work) =>
+        real.transaction(kind, ownerId, (tx) =>
+          work({
+            ...tx,
+            async updateLink(imageId, link) {
+              updates += 1;
+              if (updates === 2) {
+                seen.push(...(await tx.list()).map(({ id, sortOrder }) => ({ id, sortOrder })));
+                throw new Error('boom');
+              }
+              await tx.updateLink(imageId, link);
+            },
+          }),
+        ),
+    };
+    return { broken, seen };
+  };
+
+  it('numbers the images from 0 in the given order, whatever the old numbers were', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 3);
+    const [a, b, c] = (await idsOf(id)) as [number, number, number];
+    await db.projectImage.updateMany({ where: { projectId: id }, data: { sortOrder: 7 } });
+
+    const result = await projects().reorder(id, [c, a, b]);
+
+    expect(result.map(({ id: imageId, sortOrder }) => [imageId, sortOrder])).toEqual([
+      [c, 0],
+      [a, 1],
+      [b, 2],
+    ]);
+    expect(await projectLinks(id)).toMatchObject([
+      { imageId: a, sortOrder: 1 },
+      { imageId: b, sortOrder: 2 },
+      { imageId: c, sortOrder: 0 },
+    ]);
+  });
+
+  it('accepts an empty list only when there are no images', async () => {
+    const empty = await createProject(db, categoryId);
+    const full = await createProject(db, categoryId);
+    await seedImages(full.id, 1);
+
+    expect(await projects().reorder(empty.id, [])).toEqual([]);
+    await expect(projects().reorder(full.id, [])).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'INVALID_IMAGE_ORDER',
+    });
+  });
+
+  it('keeps the cover on its image, and promotes by the new order when it is removed', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 3);
+    const [cover, b, c] = (await idsOf(id)) as [number, number, number];
+    const service = projects();
+
+    const result = await service.reorder(id, [c, b, cover]);
+
+    expect(result.map((image) => image.isCover)).toEqual([false, false, true]);
+    expect(await covers(id)).toEqual([cover]);
+
+    await service.remove(id, cover);
+    expect(await covers(id)).toEqual([c]);
+  });
+
+  it('works at the 12-image limit without changing it', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 12);
+    const reversed = (await idsOf(id)).reverse();
+    const service = projects();
+
+    const result = await service.reorder(id, reversed);
+
+    expect(result.map((image) => image.id)).toEqual(reversed);
+    await expect(upload(service, id)).rejects.toMatchObject({ code: 'IMAGE_LIMIT_REACHED' });
+    expect(await db.projectImage.count({ where: { projectId: id } })).toBe(12);
+  });
+
+  it('appends the next upload after the reordered images', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 2);
+    const service = projects();
+    await service.reorder(id, (await idsOf(id)).reverse());
+
+    expect((await upload(service, id)).sortOrder).toBe(2);
+  });
+
+  it('changes nothing when a project update fails halfway', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 3);
+    const before = await projectLinks(id);
+    const [a, b, c] = before.map((l) => l.imageId) as [number, number, number];
+    const { broken, seen } = failingOnSecondUpdate();
+
+    await expect(projects(broken).reorder(id, [c, b, a])).rejects.toThrow('boom');
+
+    expect(seen).toContainEqual({ id: c, sortOrder: 0 });
+    expect(await projectLinks(id)).toEqual(before);
+  });
+
+  it('changes nothing when an experience update fails halfway', async () => {
+    const id = await newExperienceWithImages(3);
+    const before = await experienceLinks(id);
+    const [a, b, c] = before.map((l) => l.imageId) as [number, number, number];
+    const { broken, seen } = failingOnSecondUpdate();
+    const service = createImagesService({
+      repository: broken,
+      storage: fakeStorage,
+      kind: 'experience',
+    });
+
+    await expect(service.reorder(id, [c, b, a])).rejects.toThrow('boom');
+
+    expect(seen).toContainEqual({ id: c, sortOrder: 0 });
+    expect(await experienceLinks(id)).toEqual(before);
+  });
+
+  it('leaves one complete order when two reorders run at the same time', async () => {
+    const { id } = await createProject(db, categoryId);
+    await seedImages(id, 3);
+    const [a, b, c] = (await idsOf(id)) as [number, number, number];
+    const service = projects();
+
+    await Promise.all([service.reorder(id, [c, b, a]), service.reorder(id, [b, a, c])]);
+
+    const final = (await projectLinks(id))
+      .sort((x, y) => x.sortOrder - y.sortOrder)
+      .map((l) => l.imageId);
+    expect([
+      [c, b, a],
+      [b, a, c],
+    ]).toContainEqual(final);
   });
 });
 

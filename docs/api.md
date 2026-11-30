@@ -463,6 +463,7 @@ La lista de administración no trae `images`. Las experiencias no tienen portada
 ### Imágenes de un proyecto: `/admin/projects/:id/images`
 
 - `POST /` (201): `multipart/form-data` con el archivo en el campo **`image`** y, opcionales, `altEs` y `altEn` (hasta 300 caracteres; vacío equivale a sin texto). Cualquier otro campo da 400.
+- `PUT /order` (200): reordena todas las imágenes de una vez (ver «Reordenar» más abajo).
 - `PATCH /:imageId`: parcial, con `altEs`, `altEn` (`null` o `""` lo borra), `sortOrder` e `isCover`. Body vacío o claves desconocidas dan 400.
 - `DELETE /:imageId` (200, `data: null`): quita la imagen del proyecto.
 
@@ -489,9 +490,50 @@ Reglas:
 - `isCover: true` en otra imagen **mueve** la portada. `isCover: false` sobre la portada actual da `400 CANNOT_UNSET_COVER`: hay que elegir otra. Sobre una imagen que no es portada no hace nada.
 - Al quitar la portada y quedar imágenes, pasa a ser portada la siguiente por `sortOrder` y luego `id`.
 - Quitar la **última** imagen de un proyecto publicado y activo da `409 COVER_REQUIRED`: antes hay que despublicarlo o desactivarlo.
-- El orden se cambia con `sortOrder` (desempate por `id`). El reordenamiento atómico llegará con la pantalla del panel (Fase 7).
+- El orden sale de `sortOrder` (desempate por `id`). Para cambiarlo entero se usa `PUT /order`; `PATCH` con `sortOrder` cambia una sola imagen.
 - Una imagen que no pertenece a ese proyecto da `404 IMAGE_NOT_FOUND`.
 - La imagen se elimina de verdad solo al quitarla. El archivo de Cloudinary se borra después de confirmar la base; si ese borrado falla, el DELETE igual responde 200 y el error queda en el log con el `public_id`.
+
+**Reordenar**: `PUT /order` recibe todas las imágenes en el orden nuevo:
+
+```json
+{ "imageIds": [32, 31] }
+```
+
+Responde `200` con la lista en el orden nuevo, en el mismo formato que `images` en el detalle, y `meta.count`:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 32,
+      "url": "https://res.cloudinary.com/demo/image/upload/v1/portfolio/production/9b1c.webp",
+      "width": 1280,
+      "height": 720,
+      "altEs": null,
+      "altEn": null,
+      "sortOrder": 0,
+      "isCover": false
+    },
+    {
+      "id": 31,
+      "url": "https://res.cloudinary.com/demo/image/upload/v1/portfolio/production/3f2a.webp",
+      "width": 1920,
+      "height": 1080,
+      "altEs": "Captura del panel",
+      "altEn": null,
+      "sortOrder": 1,
+      "isCover": true
+    }
+  ],
+  "meta": { "count": 2 }
+}
+```
+
+- `sortOrder` se renumera desde 0, todo en una transacción: si algo falla, no cambia nada. La portada sigue en la misma imagen.
+- `imageIds` tiene que traer exactamente las imágenes actuales. Si falta alguna, hay repetidas o alguna no es de ese proyecto, responde `400 INVALID_IMAGE_ORDER` y no cambia nada. También pasa si otra pestaña subió o quitó una imagen: hay que recargar la lista. Sin imágenes, solo vale `[]`.
+- Un body mal formado (sin `imageIds`, ids que no son enteros positivos o claves desconocidas) da `400 VALIDATION_ERROR`. Si el proyecto no existe, `404 PROJECT_NOT_FOUND`.
 
 Errores de la subida, todos antes de tocar Cloudinary salvo el 502:
 
@@ -509,7 +551,7 @@ Otros: `COVER_CONFLICT` 409 (dos cambios de portada simultáneos; reintentar).
 
 ### Imágenes de una experiencia: `/admin/experiences/:id/images`
 
-Mismos tres endpoints y errores (con `EXPERIENCE_NOT_FOUND`), con estas diferencias: no existe portada, así que no hay `isCover` en el body de `PATCH` (400) ni en las respuestas, y no hay regla de última imagen.
+Mismos cuatro endpoints y errores (con `EXPERIENCE_NOT_FOUND`), con estas diferencias: no existe portada, así que no hay `isCover` en el body de `PATCH` (400) ni en las respuestas, y no hay regla de última imagen.
 
 ### Perfil: `/admin/profile`
 
