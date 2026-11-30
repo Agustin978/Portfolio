@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { strings } from '../strings';
+
+// Mirror of server/src/shared/validation/fields.ts, with our texts. It is only there to help while
+// filling in a form: the server has the last word. Keep both files in step.
+export const SLUG_MAX = 80;
+export const URL_MAX = 2048;
+export const EMAIL_MAX = 254;
+export const SORT_ORDER_LIMIT = 1_000_000;
+
+const text = (max: number) => z.string().trim().max(max, strings.form.tooLong(max));
+const emptyToNull = (value: string) => (value === '' ? null : value);
+
+const isHttpUrl = (value: string) => z.url({ protocol: /^https?$/ }).safeParse(value).success;
+const isEmail = (value: string) => z.email().safeParse(value).success;
+
+export const requiredText = (max: number) =>
+  z.string().trim().min(1, strings.form.required).max(max, strings.form.tooLong(max));
+
+// An empty field clears the column.
+export const optionalText = (max: number) => text(max).transform(emptyToNull);
+
+export const slugRule = requiredText(SLUG_MAX).regex(
+  /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  strings.form.slug,
+);
+
+export const urlRule = requiredText(URL_MAX).refine(isHttpUrl, strings.form.url);
+
+// refine, not a union with "": a union would replace our text with a generic one.
+export const optionalUrl = text(URL_MAX)
+  .refine((value) => value === '' || isHttpUrl(value), strings.form.url)
+  .transform(emptyToNull);
+
+// Lowercase, as the server stores it. Otherwise a capital letter would look like a change.
+export const optionalEmail = text(EMAIL_MAX)
+  .toLowerCase()
+  .refine((value) => value === '' || isEmail(value), strings.form.email)
+  .transform(emptyToNull);
+
+// Typed as text: a number input changes by accident when scrolling over it.
+export const sortOrderRule = z
+  .string()
+  .trim()
+  .min(1, strings.form.required)
+  .regex(/^-?\d+$/, strings.form.integer)
+  .refine(
+    (value) => Math.abs(Number(value)) <= SORT_ORDER_LIMIT,
+    strings.form.integerRange(-SORT_ORDER_LIMIT, SORT_ORDER_LIMIT),
+  )
+  .transform(Number);

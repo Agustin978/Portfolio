@@ -1,12 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useLocation } from 'react-router';
 import { strings } from '../strings';
 import { useShell } from './Shell';
 
 // The h1 and the document title of every screen. After a route change it takes the focus and the
 // title is announced, because in a single-page app nothing else says that the screen changed.
-export function PageHeading({ title }: { title: string }) {
-  const heading = useRef<HTMLHeadingElement>(null);
+interface PageHeadingProps {
+  title: string;
+  // For screens that also need to move the focus here themselves.
+  ref?: RefObject<HTMLHeadingElement | null>;
+}
+
+export function PageHeading({ title, ref }: PageHeadingProps) {
+  const ownRef = useRef<HTMLHeadingElement>(null);
+  const heading = ref ?? ownRef;
   const { pathname, key } = useLocation();
   const { initialKey, announce } = useShell();
 

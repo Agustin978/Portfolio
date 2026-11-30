@@ -19,7 +19,8 @@ interface FormFieldProps {
   children: (a11y: FieldA11y) => ReactNode;
 }
 
-// The label is always visible, never just a placeholder.
+// The label is always visible, never just a placeholder. Hints and errors are always in Spanish,
+// even inside a block in another language, so they say so.
 export function FormField({
   id,
   label,
@@ -49,7 +50,7 @@ export function FormField({
         ...(required ? { 'aria-required': true as const } : {}),
       })}
       {hint && (
-        <p id={hintId} className="m-0 text-sm leading-normal text-muted">
+        <p id={hintId} lang="es" className="m-0 text-sm leading-normal text-muted">
           {hint}
         </p>
       )}
@@ -59,7 +60,7 @@ export function FormField({
         </p>
       )}
       {error && (
-        <p id={errorId} className="m-0 text-sm leading-normal text-danger">
+        <p id={errorId} lang="es" className="m-0 text-sm leading-normal text-danger">
           {error}
         </p>
       )}

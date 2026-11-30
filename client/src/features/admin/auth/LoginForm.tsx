@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { pillClassName } from '../../../components/ui/PillLink';
 import { canRetry } from '../../../lib/apiErrors';
 import { login, type AdminSession } from '../../../services/admin/auth.service';
 import { loginErrorMessage } from '../adminErrors';
+import { FormActions } from '../forms/FormActions';
+import { FormAlert } from '../forms/FormAlert';
+import { SubmitButton } from '../forms/SubmitButton';
 import { strings } from '../strings';
 import { ErrorSummary } from '../ui/ErrorSummary';
 import { FormField } from '../ui/FormField';
@@ -56,6 +58,8 @@ export function LoginForm({
     // dropping the second click would turn it off with the first request still on its way.
     if (busy.current) return;
     busy.current = true;
+    // Where the result is announced from. It also covers the retry button, which goes away.
+    submitButton.current?.focus();
     setSending(true);
     setFailure(null);
     try {
@@ -121,46 +125,21 @@ export function LoginForm({
       </FormField>
 
       {failure !== null && (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-3 rounded-xl border border-danger bg-danger-soft p-4"
-        >
-          <p className="m-0 text-base text-danger">{loginErrorMessage(failure)}</p>
-          {canRetry(failure) && (
-            <button
-              type="button"
-              onClick={() => {
-                // This button goes away while it retries, so the focus moves somewhere that stays.
-                submitButton.current?.focus();
-                void submit();
-              }}
-              className={pillClassName('secondary')}
-            >
-              {strings.errors.retry}
-            </button>
-          )}
-        </div>
+        <FormAlert
+          message={loginErrorMessage(failure)}
+          onRetry={canRetry(failure) ? () => void submit() : undefined}
+        />
       )}
 
-      <div className="flex flex-wrap gap-3">
-        <button
+      <FormActions>
+        <SubmitButton
           ref={submitButton}
-          type="submit"
-          aria-disabled={sending}
-          className={`${pillClassName('primary')} cursor-pointer aria-disabled:cursor-progress aria-disabled:opacity-70`}
-        >
-          {/* Both labels share one cell, so the button keeps its width while it sends. */}
-          <span className="inline-grid justify-items-center">
-            <span className="col-start-1 row-start-1">
-              {sending ? strings.login.sending : submitLabel}
-            </span>
-            <span aria-hidden="true" className="invisible col-start-1 row-start-1">
-              {sending ? submitLabel : strings.login.sending}
-            </span>
-          </span>
-        </button>
+          label={submitLabel}
+          sendingLabel={strings.login.sending}
+          sending={sending}
+        />
         {children}
-      </div>
+      </FormActions>
     </form>
   );
 }
