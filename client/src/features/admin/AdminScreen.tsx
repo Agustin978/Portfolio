@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { useLocation } from 'react-router';
 import { AdminNotFound } from './AdminNotFound';
 import { CategoriesPage } from './catalog/CategoriesPage';
+import { ProfilePage } from './catalog/ProfilePage';
 import { SocialLinksPage } from './catalog/SocialLinksPage';
 import { TechnologiesPage } from './catalog/TechnologiesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
@@ -19,7 +20,7 @@ const screens: Record<string, ComponentType> = {
   categories: CategoriesPage,
   technologies: TechnologiesPage,
   'social-links': SocialLinksPage,
-  profile: PendingPage,
+  profile: ProfilePage,
   messages: PendingPage,
   'messages/:id': PendingPage,
 };
