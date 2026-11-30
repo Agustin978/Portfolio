@@ -39,6 +39,9 @@ describe('token contrast', () => {
     ['danger-on-dark', 'fg'],
     ['danger-on-dark', 'ink'],
     ['border-hover', 'fg'],
+    ...['danger', 'success', 'warning'].flatMap((state) =>
+      ['bg', 'surface', `${state}-soft`].map((background): [string, string] => [state, background]),
+    ),
   ])('text %s on %s reaches 4.5:1', (text, background) => {
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
   });
@@ -49,6 +52,9 @@ describe('token contrast', () => {
     ['focus-ring', 'surface'],
     ['focus-ring-inverse', 'fg'],
     ['danger-on-dark', 'ink'],
+    ['border-field', 'bg'],
+    ['border-field', 'surface'],
+    ['danger', 'surface'],
   ])('%s on %s reaches 3:1', (indicator, background) => {
     expect(contrast(indicator, background)).toBeGreaterThanOrEqual(3);
   });

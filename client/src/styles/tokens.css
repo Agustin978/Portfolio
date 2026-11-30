@@ -27,6 +27,14 @@
   /* Error text and invalid-field borders on the dark panel: about 9:1 on #18181B. */
   --color-danger-on-dark: #fca5a5;
 
+  /* States in the admin panel: text, and the soft background behind it. */
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-success: #166534;
+  --color-success-soft: #f0fdf4;
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
+
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
 
