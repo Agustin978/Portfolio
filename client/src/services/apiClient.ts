@@ -39,10 +39,12 @@ export interface RequestOptions {
   // The public site never sends cookies; the admin panel will opt in with 'include'.
   credentials?: RequestCredentials;
   timeoutMs?: number;
+  // Admin calls only: if the session expired, let the panel sign in again and repeat the call.
+  reauthenticate?: boolean;
 }
 
 interface RequestConfig extends RequestOptions {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
 }
 
@@ -52,7 +54,7 @@ const isEnvelope = (value: unknown): value is ApiSuccess<unknown> | ApiErrorBody
   ((value as { success?: unknown }).success === true ||
     (value as { success?: unknown }).success === false);
 
-async function request<T>(
+async function send<T>(
   path: string,
   { method, body, signal, credentials = 'omit', timeoutMs = REQUEST_TIMEOUT_MS }: RequestConfig,
 ): Promise<ApiSuccess<T>> {
@@ -69,8 +71,10 @@ async function request<T>(
   else signal?.addEventListener('abort', forwardAbort, { once: true });
 
   // Content-Type only with a body: on a cross-origin GET it would force a preflight request.
+  // Never with FormData: the browser sets it, with the boundary that separates the parts.
+  const isForm = body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   try {
     let res: Response;
@@ -80,7 +84,7 @@ async function request<T>(
         method,
         headers,
         credentials,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined || isForm ? body : JSON.stringify(body),
         signal: controller.signal,
       });
       parsed = await res.json().catch((error: unknown) => {
@@ -114,6 +118,37 @@ async function request<T>(
   }
 }
 
+type UnauthenticatedHandler = () => Promise<boolean>;
+
+let onUnauthenticated: UnauthenticatedHandler | null = null;
+
+// The panel registers how to recover an expired session: the handler resolves to true once the
+// person has signed in again. Returns the function that unregisters it.
+export function setUnauthenticatedHandler(handler: UnauthenticatedHandler) {
+  onUnauthenticated = handler;
+  return () => {
+    if (onUnauthenticated === handler) onUnauthenticated = null;
+  };
+}
+
+// UNAUTHENTICATED means the server did nothing, so repeating even a write is safe once the person
+// has signed in. It happens at most once per call. A failed login is also a 401, but with
+// INVALID_CREDENTIALS, and never gets here.
+async function request<T>(path: string, config: RequestConfig): Promise<ApiSuccess<T>> {
+  try {
+    return await send<T>(path, config);
+  } catch (error) {
+    const expired =
+      config.reauthenticate === true &&
+      error instanceof ApiError &&
+      error.status === 401 &&
+      error.code === 'UNAUTHENTICATED';
+    if (!expired || !onUnauthenticated || !(await onUnauthenticated())) throw error;
+    config.signal?.throwIfAborted();
+    return send<T>(path, config);
+  }
+}
+
 // Only failures that a second attempt can fix: the network, or a gateway in front of a server
 // that is starting up. A timeout already waited 60 s, so the person decides whether to retry.
 export function isRetryable(error: unknown): boolean {
@@ -128,6 +163,8 @@ export const apiClient = {
     request<T>(path, { ...options, method: 'POST', body }),
   put: <T>(path: string, body: unknown, options: RequestOptions = {}) =>
     request<T>(path, { ...options, method: 'PUT', body }),
+  patch: <T>(path: string, body: unknown, options: RequestOptions = {}) =>
+    request<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T>(path: string, options: RequestOptions = {}) =>
     request<T>(path, { ...options, method: 'DELETE' }),
 };
