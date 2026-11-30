@@ -12,7 +12,7 @@ Portfolio personal bilingüe (es/en) con panel de administración. Monorepo con 
   ```
 
 - Git
-- PostgreSQL 17 local con dos bases vacías: `portfolio_dev` y `portfolio_test`
+- PostgreSQL 18 local con dos bases vacías: `portfolio_dev` y `portfolio_test`
 
 ## Puesta en marcha (PowerShell)
 

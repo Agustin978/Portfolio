@@ -291,6 +291,7 @@ Respuesta (`201`), siempre la misma:
 ```
 
 - Crear: `slug` (kebab-case), `nameEs`, `nameEn` obligatorios; `sortOrder` por defecto 0.
+- Límites de texto, en caracteres: `nameEs` y `nameEn` 120, `slug` 80.
 - `409 SLUG_TAKEN` si el slug existe.
 - `DELETE`: `200` con `data: null`. `409 CATEGORY_IN_USE` (`details: { "projects": 1 }`) si la usa algún proyecto, aunque esté desactivado.
 
@@ -316,6 +317,7 @@ Mismos verbos que las categorías.
 ```
 
 - `skillGroup`: `development | data | infrastructure | other` (por defecto `other`). `showInSkills` por defecto `false`.
+- Límites de texto, en caracteres: `name` 80, `slug` 80.
 - `409 SLUG_TAKEN`. `DELETE` con `409 TECHNOLOGY_IN_USE` (`details: { "projects": 1, "experiences": 1 }`) si está en uso.
 
 ### Proyectos: `/admin/projects`
@@ -583,6 +585,7 @@ Registro único creado por el seed: solo `GET /` y `PATCH /`.
 ```
 
 - `publicEmail` se normaliza (minúsculas) y debe ser un email válido. Las URLs del CV son solo `http(s)`.
+- Límites de texto, en caracteres: `fullName`, `location`, `roleEs` y `roleEn` 120; `headlineEs`, `headlineEn`, `availabilityEs` y `availabilityEn` 200; `introEs` e `introEn` 600; `bioEs` y `bioEn` 4000; `publicEmail` 254; `cvUrlEs` y `cvUrlEn` 2048.
 - `404 PROFILE_NOT_FOUND` si el seed no corrió.
 
 ### Redes sociales: `/admin/social-links`
@@ -605,6 +608,7 @@ Registro único creado por el seed: solo `GET /` y `PATCH /`.
 
 - `platform` es la clave del icono (minúsculas, dígitos y guiones) y es única: `409 PLATFORM_TAKEN`.
 - `url` solo `http(s)`.
+- Límites de texto, en caracteres: `platform` 30, `url` 2048.
 
 ### Mensajes de contacto: `/admin/contact-messages`
 
