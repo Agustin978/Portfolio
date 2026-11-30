@@ -610,7 +610,7 @@ Registro único creado por el seed: solo `GET /` y `PATCH /`.
 
 `GET /`, `GET /:id`, `PATCH /:id` (solo `isRead`), `DELETE /:id`. Es el único borrado real de la API: guarda datos personales y no es contenido.
 
-`GET /` acepta `?isRead=true|false`, `?limit=` (1 a 100, por defecto 20) y `?page=` (desde 1, por defecto 1); cualquier otro valor da 400. Orden: más nuevos primero (`createdAt` y desempate por `id`, descendentes). No trae el cuerpo del mensaje.
+`GET /` acepta `?isRead=true|false`, `?emailStatus=pending|sent|failed`, `?limit=` (1 a 100, por defecto 20) y `?page=` (desde 1, por defecto 1); cualquier otro valor da `400 VALIDATION_ERROR`. Los dos filtros son opcionales y se combinan entre sí y con la paginación. Orden: más nuevos primero (`createdAt` y desempate por `id`, descendentes). No trae el cuerpo del mensaje.
 
 ```json
 {
@@ -631,7 +631,7 @@ Registro único creado por el seed: solo `GET /` y `PATCH /`.
 }
 ```
 
-`total` cuenta las filas que cumplen el filtro, no la página. Una página pasada del final da `data: []` con el total real.
+`total` cuenta las filas que cumplen todos los filtros, no las de la página: con `?emailStatus=failed&limit=1` alcanza para contar los envíos fallidos. Una página pasada del final da `data: []` con el total real.
 
 `GET /:id` y `PATCH /:id` devuelven el detalle: lo anterior más `message` y `emailError`.
 

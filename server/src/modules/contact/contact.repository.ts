@@ -2,7 +2,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { guarded } from '../../shared/db/guarded.js';
 import type { PrismaClient } from '../../shared/db/prisma.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import type { ContactInput } from './contact.schemas.js';
+import type { AdminListQuery, ContactInput } from './contact.schemas.js';
 
 // The visitor's name, email and message must never reach the logs. A Prisma error can embed the
 // submitted values in its text, so a failed write is replaced by one that carries only the code.
@@ -55,8 +55,11 @@ export const createContactRepository = (db: PrismaClient) => ({
       select: { id: true },
     }),
 
-  findPage: async ({ isRead, limit, page }: { isRead?: boolean; limit: number; page: number }) => {
-    const where = isRead === undefined ? {} : { isRead };
+  findPage: async ({ isRead, emailStatus, limit, page }: AdminListQuery) => {
+    const where = {
+      ...(isRead === undefined ? {} : { isRead }),
+      ...(emailStatus === undefined ? {} : { emailStatus }),
+    };
     const [items, total] = await db.$transaction([
       db.contactMessage.findMany({
         where,
