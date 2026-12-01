@@ -89,6 +89,65 @@ describe('contact form', () => {
     expect(name).not.toHaveAccessibleDescription();
   });
 
+  describe('pressing the submit button', () => {
+    // Long enough for a blur to validate and show its error.
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+    it.each([
+      ['Nombre', '', 'Este campo es obligatorio.'],
+      ['Email', 'sin-arroba', 'Ingresá un email válido.'],
+      ['Mensaje', 'Hola', 'El mensaje tiene que tener al menos 10 caracteres. 4/5000'],
+    ])(
+      'waits for the click to validate "%s", so its error cannot move the button away',
+      async (label, value, error) => {
+        const { api } = await renderContact();
+        const user = userEvent.setup();
+        for (const [other, valid] of [
+          ['Nombre', 'Ana'],
+          ['Email', 'ana@example.com'],
+          ['Mensaje', 'Un mensaje de prueba.'],
+        ] as const) {
+          if (other !== label) await user.type(field(other), valid);
+        }
+        await user.click(field(label));
+        if (value) await user.keyboard(value);
+
+        await user.pointer({ keys: '[MouseLeft>]', target: submitButton() });
+        await settle();
+        expect(field(label)).toHaveFocus();
+        expect(field(label)).toHaveAttribute('aria-invalid', 'false');
+
+        await user.pointer({ keys: '[/MouseLeft]', target: submitButton() });
+        await waitFor(() => expect(field(label)).toHaveAccessibleDescription(error));
+        await waitFor(() => expect(field(label)).toHaveFocus());
+        expect(posts(api)).toHaveLength(0);
+      },
+    );
+
+    it('moves the focus to the button after the click, which closes a phone keyboard', async () => {
+      const { api } = await renderContact();
+      api.on(POST, hang);
+      const user = await fillForm();
+      expect(field('Mensaje')).toHaveFocus();
+
+      await user.click(submitButton());
+
+      const button = await within(section()).findByRole('button', { name: 'Enviando…' });
+      expect(button).toHaveFocus();
+    });
+
+    it('leaves the focus in the field when it is sent with Enter', async () => {
+      const { api } = await renderContact();
+      api.on(POST, hang);
+      const user = await fillForm();
+
+      await user.type(field('Email'), '{Enter}');
+
+      await waitFor(() => expect(posts(api)).toHaveLength(1));
+      expect(field('Email')).toHaveFocus();
+    });
+  });
+
   it('does not send an invalid form and focuses the first error', async () => {
     const { api } = await renderContact();
     const user = userEvent.setup();
