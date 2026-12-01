@@ -115,7 +115,8 @@ describe('moving between screens', () => {
     const title = await heading('Categorías');
     await waitFor(() => expect(title).toHaveFocus());
     expect(title).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('status')).toHaveTextContent('Categorías');
+    const announced = screen.getAllByRole('status').map((status) => status.textContent);
+    expect(announced).toContain('Categorías');
   });
 
   it('leaves the focus alone when only the query changes', async () => {

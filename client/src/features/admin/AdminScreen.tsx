@@ -1,6 +1,10 @@
 import type { ComponentType } from 'react';
 import { useLocation } from 'react-router';
 import { AdminNotFound } from './AdminNotFound';
+import { CategoriesPage } from './catalog/CategoriesPage';
+import { ProfilePage } from './catalog/ProfilePage';
+import { SocialLinksPage } from './catalog/SocialLinksPage';
+import { TechnologiesPage } from './catalog/TechnologiesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { PendingPage } from './PendingPage';
 
@@ -13,10 +17,10 @@ const screens: Record<string, ComponentType> = {
   experiences: PendingPage,
   'experiences/new': PendingPage,
   'experiences/:id': PendingPage,
-  categories: PendingPage,
-  technologies: PendingPage,
-  'social-links': PendingPage,
-  profile: PendingPage,
+  categories: CategoriesPage,
+  technologies: TechnologiesPage,
+  'social-links': SocialLinksPage,
+  profile: ProfilePage,
   messages: PendingPage,
   'messages/:id': PendingPage,
 };

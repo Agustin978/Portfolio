@@ -33,12 +33,14 @@ export function DataList<Row>({ caption, columns, rows, rowKey, empty }: DataLis
       <ul aria-label={caption} className="m-0 flex list-none flex-col gap-3 p-0">
         {rows.map((row) => (
           <li key={rowKey(row)} className="rounded-card border border-border bg-surface p-4">
-            <h2 className="m-0 text-lg leading-tight font-semibold">{main.cell(row)}</h2>
+            <h2 className="m-0 text-lg leading-tight font-semibold wrap-anywhere">
+              {main.cell(row)}
+            </h2>
             <dl className="m-0 flex flex-col">
               {rest.map(({ key, header, cell }) => (
                 <div key={key} className="pt-3">
                   <dt className="text-sm text-muted">{header}</dt>
-                  <dd className="m-0 text-base">{cell(row)}</dd>
+                  <dd className="m-0 text-base wrap-anywhere">{cell(row)}</dd>
                 </div>
               ))}
             </dl>
@@ -48,6 +50,8 @@ export function DataList<Row>({ caption, columns, rows, rowKey, empty }: DataLis
     );
   }
 
+  // No wrap-anywhere here, unlike in the cards: it lets a table shrink its columns until ordinary
+  // words break. A column with long URLs can ask for it in its own cell.
   return (
     <table className="w-full border-collapse text-left text-base">
       <caption className="sr-only">{caption}</caption>

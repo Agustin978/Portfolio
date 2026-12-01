@@ -8,6 +8,14 @@ const BY_CODE: Record<string, string> = {
   UNAUTHENTICATED: strings.errors.unauthenticated,
   FORBIDDEN_ORIGIN: strings.errors.forbiddenOrigin,
   INVALID_BODY: strings.errors.invalidBody,
+  PROJECT_NOT_FOUND: strings.errors.projectNotFound,
+  EXPERIENCE_NOT_FOUND: strings.errors.experienceNotFound,
+  CATEGORY_NOT_FOUND: strings.errors.categoryNotFound,
+  TECHNOLOGY_NOT_FOUND: strings.errors.technologyNotFound,
+  SOCIAL_LINK_NOT_FOUND: strings.errors.socialLinkNotFound,
+  CONTACT_MESSAGE_NOT_FOUND: strings.errors.messageNotFound,
+  IMAGE_NOT_FOUND: strings.errors.imageNotFound,
+  PROFILE_NOT_FOUND: strings.errors.profileNotFound,
 };
 
 const BY_KIND: Record<ReturnType<typeof errorKind>, string> = {
@@ -22,6 +30,51 @@ const BY_KIND: Record<ReturnType<typeof errorKind>, string> = {
 
 export const adminErrorMessage = (error: unknown) =>
   (error instanceof ApiError ? BY_CODE[error.code] : undefined) ?? BY_KIND[errorKind(error)];
+
+// The record itself no longer exists, as opposed to a wrong URL (plain NOT_FOUND).
+export const isGone = (error: unknown) =>
+  error instanceof ApiError && error.status === 404 && error.code.endsWith('_NOT_FOUND');
+
+const REFERENCES: Record<string, string> = {
+  categoryId: strings.errors.categoryGone,
+  technologyIds: strings.errors.technologiesGone,
+};
+
+// The server errors that belong to a field, by field name. "details" only says which fields
+// failed: the texts are always ours.
+export function serverFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError)) return {};
+  const details = errorDetails(error);
+  switch (error.code) {
+    case 'SLUG_TAKEN':
+      return {
+        slug:
+          details.deactivated === true
+            ? strings.errors.slugTakenDeactivated
+            : strings.errors.slugTaken,
+      };
+    case 'PLATFORM_TAKEN':
+      return { platform: strings.errors.platformTaken };
+    case 'INVALID_REFERENCE':
+      return Object.fromEntries(
+        Object.entries(REFERENCES).filter(([field]) => Object.hasOwn(details, field)),
+      );
+    case 'VALIDATION_ERROR':
+      return Object.fromEntries(
+        Object.keys(details).map((field) => [field, strings.form.rejected]),
+      );
+    default:
+      return {};
+  }
+}
+
+// "details" can be anything, or null. This is always safe to read from.
+export function errorDetails(error: unknown): Record<string, unknown> {
+  const details = error instanceof ApiError ? error.details : null;
+  return typeof details === 'object' && details !== null
+    ? (details as Record<string, unknown>)
+    : {};
+}
 
 // Both failures are a 401: only the code tells a wrong password from an expired session. The text
 // never says which of the two fields is wrong.

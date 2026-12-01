@@ -151,6 +151,39 @@ describe('ConfirmDialog', () => {
   });
 });
 
+describe('ConfirmDialog after a failure', () => {
+  function Example({ final }: { final: boolean }) {
+    const [failed, setFailed] = useState(false);
+    return (
+      <ConfirmDialog
+        open
+        title="Borrar Laravel"
+        description="Esta acción no se puede deshacer."
+        confirmLabel={failed && final ? undefined : 'Borrar'}
+        error={failed ? 'No se pudo borrar.' : undefined}
+        onConfirm={() => setFailed(true)}
+        onCancel={() => {}}
+      />
+    );
+  }
+
+  it('shows the reason and can try again', async () => {
+    render(<Example final={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo borrar.');
+    expect(screen.getByRole('button', { name: 'Borrar' })).toHaveFocus();
+  });
+
+  it('keeps the focus inside when there is nothing left to confirm', async () => {
+    render(<Example final />);
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar' }));
+
+    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+  });
+});
+
 describe('StatusRegion', () => {
   it('is on the page before there is a message, so the change is announced', () => {
     const { rerender } = render(<StatusRegion message="" />);

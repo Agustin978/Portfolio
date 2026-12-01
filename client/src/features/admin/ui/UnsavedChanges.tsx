@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react';
-import { useBeforeUnload, useBlocker } from 'react-router';
+import { useEffect } from 'react';
+import { useBlocker } from 'react-router';
 import { strings } from '../strings';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -35,20 +35,15 @@ export function LeaveDialog({ open, onLeave, onStay }: LeaveDialogProps) {
 export function UnsavedChangesGuard({ when }: { when: boolean }) {
   useEffect(() => {
     if (!when) return;
+    // Not useBeforeUnload: React Router is in the public bundle, and its hook would go there too.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     unsavedForms += 1;
+    window.addEventListener('beforeunload', warn);
     return () => {
       unsavedForms -= 1;
+      window.removeEventListener('beforeunload', warn);
     };
   }, [when]);
-
-  useBeforeUnload(
-    useCallback(
-      (event) => {
-        if (when) event.preventDefault();
-      },
-      [when],
-    ),
-  );
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
