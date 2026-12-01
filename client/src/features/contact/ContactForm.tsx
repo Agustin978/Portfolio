@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useId, useRef, type ReactElement } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactElement } from 'react';
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLang } from '../../app/useLang';
@@ -29,6 +29,17 @@ const SERVER_FIELD_MESSAGES: Record<FieldName, string> = {
 
 const fieldClassName =
   'w-full rounded-xl border border-border-field bg-ink px-4 text-base text-bg transition-colors hover:border-border-hover aria-[invalid=true]:border-danger-on-dark';
+
+// For the submit button. Pressing it would take the focus from the field, which validates it right
+// then. The error that appears can push the button away before the press ends, and the click is
+// lost. So the focus waits for the click. It still has to move: that closes a phone's keyboard.
+const focusOnClick = {
+  onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  onClick: (event: MouseEvent<HTMLButtonElement>) => {
+    // 0 is the click the browser makes up when Enter submits from a field: the focus stays there.
+    if (event.detail > 0) event.currentTarget.focus();
+  },
+};
 
 // The form in the contact panel. The values are never logged or stored: they live in the form
 // state until they are sent, and stay there if sending fails.
@@ -190,6 +201,7 @@ export function ContactForm({ mailto, email }: { mailto: string | null; email?: 
         <button
           type="submit"
           aria-disabled={send.isPending}
+          {...focusOnClick}
           className={`${pillClassName('light')} aria-disabled:cursor-progress aria-disabled:opacity-70`}
         >
           {/* Both labels share one grid cell, so the button is as wide as the longer one in the
