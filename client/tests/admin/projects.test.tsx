@@ -814,6 +814,8 @@ describe('publishing', () => {
     ) {
       expect(options).toEqual({ block: 'nearest' });
       scrolled.push(this.textContent);
+      // What browsers return now. An effect that returned it would break when the alert goes.
+      return Promise.resolve() as unknown as undefined;
     });
     try {
       const api = mockLookups().on(PATCH, networkError(), ok(publishedProject()));
@@ -824,9 +826,13 @@ describe('publishing', () => {
       await expectAlert('No se pudo conectar con el servidor.');
       expect(scrolled.at(-1)).toContain('No se pudo conectar con el servidor.');
 
+      api.on(GET, ok(publishedProject()));
       await click('Reintentar');
       await expectStatus('Se publicó «RUCVM».');
       expect(scrolled.at(-1)).toBe('Se publicó «RUCVM».');
+      // The alert went away without breaking the screen.
+      expect(screen.queryByText(/No se pudo conectar con el servidor/)).toBeNull();
+      expect(button('Despublicar')).toBeVisible();
     } finally {
       scroll.mockRestore();
     }

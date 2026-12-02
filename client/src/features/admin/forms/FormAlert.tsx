@@ -15,8 +15,11 @@ export function FormAlert({ message, onRetry, children }: FormAlertProps) {
   const alert = useRef<HTMLDivElement>(null);
 
   // It pushes the buttons down. If they were at the bottom of the screen, part of it would be off
-  // screen. "nearest" does not move anything if all of it can already be seen.
-  useEffect(() => alert.current?.scrollIntoView({ block: 'nearest' }), []);
+  // screen. "nearest" does not move anything if all of it can already be seen. In braces: browsers
+  // now return a promise, and React would take it for the cleanup and call it.
+  useEffect(() => {
+    alert.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   return (
     <div
