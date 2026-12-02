@@ -23,6 +23,9 @@ export default defineConfig({
     // Vitest empties CSS by default; the contrast test reads the real tokens.
     css: { include: [/tokens\.css/] },
     restoreMocks: true,
+    // By default, one worker per core minus one, each with its own jsdom: 11 on a 12-core machine
+    // left little memory free. With 4 they also finish sooner.
+    maxWorkers: 4,
     unstubGlobals: true,
   },
 });
