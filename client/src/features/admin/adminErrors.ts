@@ -9,6 +9,11 @@ const BY_CODE: Record<string, string> = {
   FORBIDDEN_ORIGIN: strings.errors.forbiddenOrigin,
   INVALID_BODY: strings.errors.invalidBody,
   PROJECT_NOT_FOUND: strings.errors.projectNotFound,
+  PROJECT_ALREADY_DEACTIVATED: strings.errors.projectDeactivated,
+  PROJECT_NOT_DEACTIVATED: strings.errors.projectActive,
+  MISSING_COVER: strings.projects.missingCover,
+  // Only when the server does not name any field the form has.
+  INCOMPLETE_TRANSLATION: strings.projects.missingUnknown,
   EXPERIENCE_NOT_FOUND: strings.errors.experienceNotFound,
   CATEGORY_NOT_FOUND: strings.errors.categoryNotFound,
   TECHNOLOGY_NOT_FOUND: strings.errors.technologyNotFound,
@@ -35,6 +40,20 @@ export const adminErrorMessage = (error: unknown) =>
 export const isGone = (error: unknown) =>
   error instanceof ApiError && error.status === 404 && error.code.endsWith('_NOT_FOUND');
 
+export const hasCode = (error: unknown, ...codes: string[]) =>
+  error instanceof ApiError && codes.includes(error.code);
+
+// The record is already in the state that was asked for: what is on screen is out of date.
+export const isOutdated = (error: unknown) =>
+  hasCode(error, 'PROJECT_ALREADY_DEACTIVATED', 'PROJECT_NOT_DEACTIVATED');
+
+// The fields that are missing to publish, or null if the error is about something else.
+export function missingToPublish(error: unknown): string[] | null {
+  if (!hasCode(error, 'INCOMPLETE_TRANSLATION')) return null;
+  const { missing } = errorDetails(error);
+  return Array.isArray(missing) ? missing.filter((name) => typeof name === 'string') : [];
+}
+
 const REFERENCES: Record<string, string> = {
   categoryId: strings.errors.categoryGone,
   technologyIds: strings.errors.technologiesGone,
@@ -53,6 +72,8 @@ export function serverFieldErrors(error: unknown): Record<string, string> {
             ? strings.errors.slugTakenDeactivated
             : strings.errors.slugTaken,
       };
+    case 'SLUG_LOCKED':
+      return { slug: strings.projects.slugRestored };
     case 'PLATFORM_TAKEN':
       return { platform: strings.errors.platformTaken };
     case 'INVALID_REFERENCE':

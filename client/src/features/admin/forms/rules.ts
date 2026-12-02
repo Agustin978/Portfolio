@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseIsoDate } from '../../../lib/dates';
 import { strings } from '../strings';
 
 // Mirror of server/src/shared/validation/fields.ts, with our texts. It is only there to help while
@@ -30,6 +31,12 @@ export const urlRule = requiredText(URL_MAX).refine(isHttpUrl, strings.form.url)
 // refine, not a union with "": a union would replace our text with a generic one.
 export const optionalUrl = text(URL_MAX)
   .refine((value) => value === '' || isHttpUrl(value), strings.form.url)
+  .transform(emptyToNull);
+
+// YYYY-MM-DD, as date inputs give it and the server stores it.
+export const optionalDate = z
+  .string()
+  .refine((value) => value === '' || parseIsoDate(value) !== null, strings.form.date)
   .transform(emptyToNull);
 
 // Lowercase, as the server stores it. Otherwise a capital letter would look like a change.

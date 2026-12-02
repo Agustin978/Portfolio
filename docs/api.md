@@ -388,6 +388,7 @@ Item de **lista**:
 
 La lista de administración no trae `images`.
 
+- Límites de texto, en caracteres: `slug` 80; `titleEs` y `titleEn` 160; `summaryEs` y `summaryEn` 400; `descriptionEs` y `descriptionEn` 8000.
 - Crear: solo `slug` y `categoryId` son obligatorios (un borrador se puede guardar a medias). `status` por defecto `draft`, `isFeatured` `false`, `sortOrder` `0`. `publishedAt` y `deactivatedAt` no se escriben desde el body.
 - `PATCH` es parcial y valida el **estado resultante**. Si queda publicado, deben estar completos `titleEs/En`, `summaryEs/En` y `descriptionEs/En` (un texto de solo espacios cuenta como vacío): `422 INCOMPLETE_TRANSLATION` con `details: { "missing": ["titleEn"] }`. Despublicar (`status: "draft"`) nunca exige nada.
 - **Portada obligatoria**: publicar exige al menos una imagen, si no `422 MISSING_COVER`. Por eso un proyecto no se puede crear ya publicado: se crea el borrador, se sube la imagen y se publica. La validación de traducciones va primero (`INCOMPLETE_TRANSLATION`) y la de portada después. Un proyecto desactivado puede quedar publicado sin imágenes, pero `reactivate` vuelve a exigirlas (`422 MISSING_COVER`).

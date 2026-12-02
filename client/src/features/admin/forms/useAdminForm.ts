@@ -8,6 +8,7 @@ import {
   type Resolver,
   type UseFormRegister,
   type UseFormReset,
+  type UseFormSetValue,
   type UseFormWatch,
 } from 'react-hook-form';
 import type { z } from 'zod';
@@ -31,6 +32,7 @@ export interface AdminFormState<Fields extends FieldValues> {
   register: UseFormRegister<Fields>;
   watch: UseFormWatch<Fields>;
   reset: UseFormReset<Fields>;
+  setValue: UseFormSetValue<Fields>;
   submit: (event?: FormEvent) => void;
   submitButton: RefObject<HTMLButtonElement | null>;
   // What ErrorSummary needs.
@@ -40,6 +42,18 @@ export interface AdminFormState<Fields extends FieldValues> {
   dirty: boolean;
   // A failure that does not belong to any field.
   failure: unknown;
+}
+
+// A date input with only part of the date says it is empty, and saving that would clear the date.
+// This gives it a value that is not a date, so the schema rejects it.
+function withUnfinishedDates<Fields extends FieldValues>(values: Fields, fields: object): Fields {
+  const unfinished = Object.entries(fields as Record<string, { ref?: unknown } | undefined>)
+    .filter(([, field]) => {
+      const input = field?.ref;
+      return input instanceof HTMLInputElement && input.type === 'date' && input.validity.badInput;
+    })
+    .map(([name]) => [name, 'unfinished']);
+  return { ...values, ...Object.fromEntries(unfinished) };
 }
 
 // How every form of the panel behaves; AdminForm draws it. While it saves, the focus waits on the
@@ -57,17 +71,21 @@ export function useAdminForm<Fields extends FieldValues, Values extends FieldVal
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
+  // The resolver's types cannot follow a generic schema. The options above already tie the schema
+  // to Fields and Values.
+  const resolve = zodResolver(schema as never) as unknown as Resolver<Fields, unknown, Values>;
+
   const {
     register,
     watch,
     reset,
+    setValue,
     setError,
     handleSubmit,
     formState: { errors, isDirty, submitCount },
   } = useForm<Fields, unknown, Values>({
-    // The resolver's types cannot follow a generic schema. The options above already tie the
-    // schema to Fields and Values.
-    resolver: zodResolver(schema as never) as unknown as Resolver<Fields, unknown, Values>,
+    resolver: (values, context, options) =>
+      resolve(withUnfinishedDates(values, options.fields), context, options),
     mode: 'onTouched',
     // The focus goes to the summary, which links to each field.
     shouldFocusError: false,
@@ -115,6 +133,7 @@ export function useAdminForm<Fields extends FieldValues, Values extends FieldVal
     register,
     watch,
     reset,
+    setValue,
     submit: (event) => {
       event?.preventDefault();
       void run();

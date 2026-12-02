@@ -47,8 +47,8 @@ describe('panel screens', () => {
   it.each([
     ['/admin', 'Inicio'],
     ['/admin/projects', 'Proyectos'],
-    ['/admin/projects/new', 'Proyectos'],
-    ['/admin/projects/5', 'Proyectos'],
+    ['/admin/projects/new', 'Nuevo proyecto'],
+    ['/admin/projects/5', 'Editar proyecto'],
     ['/admin/experiences/5', 'Experiencia'],
     ['/admin/categories', 'Categorías'],
     ['/admin/technologies', 'Tecnologías'],

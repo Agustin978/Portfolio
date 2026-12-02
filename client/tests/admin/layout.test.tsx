@@ -18,7 +18,7 @@ async function openPanel(path = '/admin') {
 describe('panel layout', () => {
   it('has a skip link, one main and a navigation with every section', async () => {
     const { router } = await openPanel('/admin/projects/5');
-    await heading('Proyectos');
+    await heading('Editar proyecto');
 
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(
