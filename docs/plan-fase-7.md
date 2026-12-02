@@ -380,6 +380,8 @@ Cada uno sale de `dev`, lleva sus tests y se aprueba por separado. Al terminar, 
 | 7   | `feature/admin-messages`     | Bandeja y detalle de mensajes.                                                                                                                       |
 | 8   | `chore/phase-7-wrap-up`      | Inicio con conteos, pasada de estados y responsive, `CLAUDE.md`, `README` y `docs/prueba-manual-fase-7.md`.                                          |
 
+El PR 8 también incluye un `errorElement` propio para las rutas del panel: mensaje en español, opción de volver al inicio del panel y de recargar, con `noindex`.
+
 Los PR 2 en adelante necesitan que el PR 1 esté fusionado solo si usan el endpoint de orden (el 5 y el 6). El resto puede avanzar en el orden indicado.
 
 Capturas por PR de cliente (interceptando la API, sin escribir datos): celular y escritorio de cada pantalla nueva y de sus estados (vacío, cargando, error, éxito). Se guardan en `%TEMP%\portfolio-capturas\prN\`.
@@ -421,7 +423,7 @@ El PR 8 deja `docs/prueba-manual-fase-7.md`. Agustín la ejecuta contra la API r
 
 ## 22. Fuera de esta fase (para las siguientes)
 
-- **Fase 8:** CI (`.github/`), SEO y prerender del sitio público, auditoría completa de accesibilidad (incluido el panel), Lighthouse, Geist autoalojada, evaluar `@hookform/resolvers` 7, confirmar en Chrome y Firefox el aviso de Edge sobre el almacenamiento de `res.cloudinary.com`, revisar «Saltar al contenido» del sitio público (112×24 px con el foco: cumple el mínimo de WCAG 2.2 AA, pero no los 44 px de este proyecto).
+- **Fase 8:** CI (`.github/`), SEO y prerender del sitio público, auditoría completa de accesibilidad (incluido el panel), Lighthouse, Geist autoalojada, evaluar `@hookform/resolvers` 7, confirmar en Chrome y Firefox el aviso de Edge sobre el almacenamiento de `res.cloudinary.com`, revisar «Saltar al contenido» del sitio público (112×24 px con el foco: cumple el mínimo de WCAG 2.2 AA, pero no los 44 px de este proyecto), y un `errorElement` propio para el sitio público.
 - **Fase 9:** `BASE_URL` configurable, cookies de sesión entre dominios, dominio de Resend, `_redirects`, CSP y cabeceras (`frame-ancestors`, `X-Robots-Tag` en `/admin`), `NODE_VERSION` en el hosting, ping para evitar el arranque en frío, verificación de `trust proxy` con Render, `HOST=0.0.0.0` en Render, sin depender de scripts de postinstall, y **cómo se carga el contenido real en producción** (por el panel contra la API de producción, ya que la base local no se migra).
 - **Fase 9:** Antes de fusionar `dev` en `main`, revertir en `main` el commit `5477e9f` (PR #17, merge `0dca21c`), que revirtió el PR #16 (merge `9b0a9db`). Sin eso, el merge deja `main` sin los archivos ya revertidos. Hasta entonces, no fusionar `main` en `dev` ni usar «Update branch» en un PR de `dev` a `main`.
 - **Otras fases o nunca:** cambio de contraseña y recuperación (hoy se resuelve re-corriendo el seed), refresh token, doble factor, vista previa de borradores (hoy: publicar, mirar y despublicar), arrastrar y soltar, editor enriquecido o Markdown, subida del CV, acciones en lote, registro de auditoría.
