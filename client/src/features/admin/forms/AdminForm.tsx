@@ -18,6 +18,8 @@ interface AdminFormProps<Fields extends FieldValues> {
   notice?: ReactNode;
   // Other actions, next to the submit button.
   actions?: ReactNode;
+  // Changes that are not in this form but leave with the screen, such as the texts of the images.
+  alsoDirty?: boolean;
   // The fields.
   children: ReactNode;
 }
@@ -29,6 +31,7 @@ export function AdminForm<Fields extends FieldValues>({
   submitLabel,
   notice,
   actions,
+  alsoDirty = false,
   children,
 }: AdminFormProps<Fields>) {
   return (
@@ -55,7 +58,7 @@ export function AdminForm<Fields extends FieldValues>({
           {actions}
         </FormActions>
       </form>
-      <UnsavedChangesGuard when={form.dirty} />
+      <UnsavedChangesGuard when={form.dirty || alsoDirty} />
     </>
   );
 }

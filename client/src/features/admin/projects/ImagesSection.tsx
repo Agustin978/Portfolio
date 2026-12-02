@@ -1,17 +1,9 @@
-import type { AdminProjectImage } from '../../../services/admin/projects.service';
 import { strings } from '../strings';
 
 const texts = strings.projects;
 
-interface ImagesSectionProps {
-  // Of the heading, which takes the focus when a message sends the person here.
-  id: string;
-  // null until the project is created: there is nothing to add them to.
-  images: AdminProjectImage[] | null;
-}
-
-// Holds the place of the image manager that PR 5 adds.
-export function ImagesSection({ id, images }: ImagesSectionProps) {
+// Of a project that is not created yet: there is nothing to add images to.
+export function ImagesSection({ id }: { id: string }) {
   return (
     <section
       aria-labelledby={id}
@@ -20,15 +12,7 @@ export function ImagesSection({ id, images }: ImagesSectionProps) {
       <h2 id={id} tabIndex={-1} className="m-0 text-lg font-semibold">
         {texts.images}
       </h2>
-      <p className="m-0 text-base text-muted">
-        {images === null
-          ? texts.imagesAfterSaving
-          : [
-              texts.imagesCount(images.length),
-              images.some(({ isCover }) => isCover) ? texts.hasCover : texts.hasNoCover,
-              texts.imagesPending,
-            ].join(' ')}
-      </p>
+      <p className="m-0 text-base text-muted">{texts.imagesAfterSaving}</p>
     </section>
   );
 }

@@ -902,9 +902,9 @@ describe('publishing', () => {
     await expectAlert(COVER_MESSAGE);
     expect(writes(api)).toEqual([]);
     await userEvent.click(screen.getByRole('link', { name: 'Ir a las imágenes' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Imágenes' })).toHaveFocus();
-    expect(screen.getByRole('region', { name: 'Imágenes' })).toHaveTextContent(
-      'Imágenes: 0. No tiene portada.',
+    expect(screen.getByRole('heading', { level: 2, name: 'Imágenes (0 de 12)' })).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Imágenes (0 de 12)' })).toHaveTextContent(
+      'Todavía no hay imágenes. La primera que subas va a ser la portada.',
     );
   });
 
