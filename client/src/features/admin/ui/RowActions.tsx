@@ -7,18 +7,26 @@ interface RowActionsProps {
   onRemove?: () => void;
 }
 
-const buttonClassName =
-  'min-h-11 shrink-0 cursor-pointer rounded-pill border px-4 text-sm font-medium whitespace-nowrap transition-colors';
+// One line in the table (from 768 px), where wrapping would double the height of the row.
+export const rowActionsClassName = 'flex flex-wrap gap-2 md:flex-nowrap';
+
+const tones = {
+  default: 'border-border-field hover:bg-subtle',
+  danger: 'border-danger text-danger hover:bg-danger-soft',
+};
+
+// For buttons, and for links that look like them.
+export const rowActionClassName = (tone: keyof typeof tones) =>
+  `inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-4 text-sm font-medium whitespace-nowrap no-underline transition-colors ${tones[tone]}`;
 
 export function RowActions({ name, onEdit, onRemove }: RowActionsProps) {
   return (
-    // One line in the table (from 768 px), where wrapping would double the height of the row.
-    <div className="flex flex-wrap gap-2 md:flex-nowrap">
+    <div className={rowActionsClassName}>
       <button
         type="button"
         aria-label={strings.list.editItem(name)}
         onClick={onEdit}
-        className={`${buttonClassName} border-border-field hover:bg-subtle`}
+        className={rowActionClassName('default')}
       >
         {strings.list.edit}
       </button>
@@ -27,7 +35,7 @@ export function RowActions({ name, onEdit, onRemove }: RowActionsProps) {
           type="button"
           aria-label={strings.list.removeItem(name)}
           onClick={onRemove}
-          className={`${buttonClassName} border-danger text-danger hover:bg-danger-soft`}
+          className={rowActionClassName('danger')}
         >
           {strings.list.remove}
         </button>

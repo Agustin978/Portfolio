@@ -17,12 +17,14 @@ interface TextFieldProps<Fields extends FieldValues> extends FieldProps<Fields> 
   required?: boolean;
   // Makes it a textarea with that many rows.
   rows?: number;
-  type?: 'text' | 'email' | 'url';
+  type?: 'text' | 'email' | 'url' | 'date';
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
   // Offered while typing. Any other value can still be typed.
   suggestions?: readonly string[];
   // For slugs, URLs and the like, where corrections only get in the way.
   technical?: boolean;
+  // The value can be read and copied, but not changed.
+  readOnly?: boolean;
 }
 
 export function TextField<Fields extends FieldValues>({
@@ -36,6 +38,7 @@ export function TextField<Fields extends FieldValues>({
   inputMode,
   suggestions,
   technical = false,
+  readOnly = false,
 }: TextFieldProps<Fields>) {
   const listId = useId();
   // Without the spaces around it, which are not saved and do not count towards the limit.
@@ -65,8 +68,9 @@ export function TextField<Fields extends FieldValues>({
               inputMode={inputMode}
               list={suggestions && listId}
               autoComplete="off"
+              readOnly={readOnly}
               {...(technical ? { spellCheck: false, autoCapitalize: 'none' } : {})}
-              className={inputClassName}
+              className={`${inputClassName} read-only:bg-subtle`}
               {...a11y}
               {...form.register(name)}
             />
