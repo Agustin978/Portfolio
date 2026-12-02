@@ -7,13 +7,15 @@ import { SocialLinksPage } from './catalog/SocialLinksPage';
 import { TechnologiesPage } from './catalog/TechnologiesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { PendingPage } from './PendingPage';
+import { EditProjectPage, NewProjectPage } from './projects/ProjectEditor';
+import { ProjectsPage } from './projects/ProjectsPage';
 
 // One entry per path of app/adminRoutes.tsx. Anything else, such as "*", is not found.
 const screens: Record<string, ComponentType> = {
   '': DashboardPage,
-  projects: PendingPage,
-  'projects/new': PendingPage,
-  'projects/:id': PendingPage,
+  projects: ProjectsPage,
+  'projects/new': NewProjectPage,
+  'projects/:id': EditProjectPage,
   experiences: PendingPage,
   'experiences/new': PendingPage,
   'experiences/:id': PendingPage,

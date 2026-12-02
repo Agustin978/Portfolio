@@ -9,6 +9,8 @@ import {
 } from '../../src/features/admin/catalog/SocialLinksPage';
 import { technologySchema } from '../../src/features/admin/catalog/TechnologiesPage';
 import { changedFields } from '../../src/features/admin/forms/saveChanges';
+import { slugify } from '../../src/features/admin/forms/slugify';
+import { projectSchema, toProjectFields } from '../../src/features/admin/projects/projectFields';
 import { strings } from '../../src/features/admin/strings';
 import es from '../../src/i18n/es.json';
 import { ApiError } from '../../src/services/apiClient';
@@ -64,6 +66,73 @@ describe('category rules', () => {
       slug: 'web',
       sortOrder: -5,
     });
+  });
+});
+
+describe('project rules', () => {
+  const valid = { ...toProjectFields(null), slug: 'rucvm', categoryId: '3' };
+  const DATE = 'Completá la fecha (día, mes y año) o dejala vacía.';
+  const ids = (length: number) => Array.from({ length }, (_, index) => index + 1);
+
+  it.each([
+    [{}, null],
+    [{ slug: a(80) }, null],
+    [{ slug: a(81) }, tooLong(80)],
+    [{ categoryId: '' }, 'Elegí una opción de la lista.'],
+    [{ titleEs: a(160), summaryEs: a(400), descriptionEs: a(8000) }, null],
+    [{ titleEn: a(160), summaryEn: a(400), descriptionEn: a(8000) }, null],
+    [{ titleEs: a(161) }, tooLong(160)],
+    [{ titleEn: a(161) }, tooLong(160)],
+    [{ summaryEs: a(401) }, tooLong(400)],
+    [{ summaryEn: a(401) }, tooLong(400)],
+    [{ descriptionEs: a(8001) }, tooLong(8000)],
+    [{ descriptionEn: a(8001) }, tooLong(8000)],
+    [{ repoUrl: 'javascript:alert(1)' }, URL],
+    [{ liveUrl: 'example.com' }, URL],
+    [{ liveUrl: url(2048) }, null],
+    [{ liveUrl: url(2049) }, tooLong(2048)],
+    [{ sortOrder: '1000001' }, RANGE],
+    [{ startedAt: '2024-02-29' }, null],
+    [{ startedAt: '2026-02-31' }, DATE],
+    [{ endedAt: 'unfinished' }, DATE],
+    [{ startedAt: '2024-03-05', endedAt: '2024-03-05' }, null],
+    [{ startedAt: '2024-03-05', endedAt: '2024-03-04' }, 'No puede ser anterior al inicio.'],
+    [{ endedAt: '2024-03-04' }, null],
+    [{ technologyIds: ids(100) }, null],
+    [{ technologyIds: ids(101) }, 'Podés elegir hasta 100 tecnologías.'],
+  ])('case %#', (values, expected) => {
+    expect(firstError(projectSchema, { ...valid, ...values })).toBe(expected);
+  });
+
+  it('puts the error about the order of the dates on the end date', () => {
+    const values = { ...valid, startedAt: '2024-03-05', endedAt: '2024-03-04' };
+    expect(projectSchema.safeParse(values).error?.issues[0]?.path).toEqual(['endedAt']);
+  });
+
+  it('turns the empty fields into null and the category into a number', () => {
+    expect(projectSchema.parse(valid)).toMatchObject({
+      categoryId: 3,
+      sortOrder: 0,
+      isFeatured: false,
+      startedAt: null,
+      repoUrl: null,
+      titleEs: null,
+      technologyIds: [],
+    });
+  });
+});
+
+describe('slugify', () => {
+  it.each([
+    ['Gestión de Años: Ñandú 2.0', 'gestion-de-anos-nandu-2-0'],
+    ['  --Hola   mundo--  ', 'hola-mundo'],
+    ['¿¡!?', ''],
+    ['', ''],
+    [a(90), a(80)],
+    // Cutting it short must not leave a hyphen at the end.
+    [`${a(79)} b`, a(79)],
+  ])('"%s" gives "%s"', (text, expected) => {
+    expect(slugify(text)).toBe(expected);
   });
 });
 
