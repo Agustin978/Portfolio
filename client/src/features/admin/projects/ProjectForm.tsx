@@ -25,7 +25,7 @@ import { strings } from '../strings';
 import { ErrorSummary } from '../ui/ErrorSummary';
 import { Notice, useNotice } from '../ui/Notice';
 import { ImageManager } from '../images/ImageManager';
-import { ImagesSection } from './ImagesSection';
+import { ImagesSection } from '../images/ImagesSection';
 import { LIST_PATH, RESOURCE } from './lookups';
 import { ProjectActions, type Problem } from './ProjectActions';
 import {
@@ -39,7 +39,7 @@ import {
   toSaved,
   type ProjectFields,
 } from './projectFields';
-import { TechnologiesField } from './TechnologiesField';
+import { TechnologiesField } from '../forms/TechnologiesField';
 
 const texts = strings.projects;
 
@@ -346,7 +346,7 @@ export function ProjectForm({
           onDirtyChange={setImagesDirty}
         />
       ) : (
-        <ImagesSection id={imagesId} />
+        <ImagesSection id={imagesId} body={texts.imagesAfterSaving} />
       )}
     </>
   );

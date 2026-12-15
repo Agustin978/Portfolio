@@ -56,3 +56,18 @@ export const sortOrderRule = z
     strings.form.integerRange(-SORT_ORDER_LIMIT, SORT_ORDER_LIMIT),
   )
   .transform(Number);
+
+// The server accepts up to this many technologies (idListSchema).
+export const TECHNOLOGIES_MAX = 100;
+
+// The ids have no order of their own. Always sorting them keeps the order in which they were
+// ticked, or came from the server, from looking like a change.
+export const sortIds = (ids: readonly number[]) => [...ids].sort((a, b) => a - b);
+
+// Not z.array: zod puts its code in the chunk that the public contact form shares with the panel,
+// about 5 kB the site would download for nothing. The panel builds this value itself, always as a
+// list of ids; the server checks it in full.
+export const technologyIdsRule = z.custom<number[]>(
+  (ids) => Array.isArray(ids) && ids.length <= TECHNOLOGIES_MAX,
+  strings.form.tooManyTechnologies(TECHNOLOGIES_MAX),
+);

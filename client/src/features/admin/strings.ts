@@ -81,6 +81,8 @@ export const strings = {
     dateOrder: 'No puede ser anterior al inicio.',
     incomplete: 'Incompleto',
     gone: (id: number) => `Ya no existe (n.º ${id})`,
+    noTechnologies: 'Todavía no hay tecnologías. Se crean en «Tecnologías».',
+    tooManyTechnologies: (max: number) => `Podés elegir hasta ${max} tecnologías.`,
   },
   list: {
     loading: 'Cargando…',
@@ -206,8 +208,6 @@ export const strings = {
     repoUrl: 'Código (URL)',
     liveUrl: 'Demo (URL)',
     technologies: 'Tecnologías',
-    noTechnologies: 'Todavía no hay tecnologías. Se crean en «Tecnologías».',
-    tooManyTechnologies: (max: number) => `Podés elegir hasta ${max} tecnologías.`,
     titleEs: 'Título',
     summaryEs: 'Resumen',
     descriptionEs: 'Descripción',
@@ -241,7 +241,6 @@ export const strings = {
     reactivateDraftBody: 'Es un borrador: no se ve en el sitio hasta que lo publiques.',
     deactivated: (name: string) => `Se desactivó «${name}».`,
     reactivated: (name: string) => `Se reactivó «${name}».`,
-    images: 'Imágenes',
     imagesAfterSaving: 'Guardá el proyecto para poder subir imágenes',
   },
   images: {
