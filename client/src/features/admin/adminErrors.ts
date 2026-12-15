@@ -20,6 +20,15 @@ const BY_CODE: Record<string, string> = {
   SOCIAL_LINK_NOT_FOUND: strings.errors.socialLinkNotFound,
   CONTACT_MESSAGE_NOT_FOUND: strings.errors.messageNotFound,
   IMAGE_NOT_FOUND: strings.errors.imageNotFound,
+  COVER_REQUIRED: strings.errors.coverRequired,
+  CANNOT_UNSET_COVER: strings.errors.cannotUnsetCover,
+  COVER_CONFLICT: strings.errors.coverConflict,
+  IMAGE_LIMIT_REACHED: strings.errors.imageLimit,
+  IMAGE_TOO_LARGE: strings.errors.imageTooLarge,
+  UNSUPPORTED_IMAGE: strings.errors.unsupportedImage,
+  IMAGE_UPLOAD_FAILED: strings.errors.imageUploadFailed,
+  STORAGE_NOT_CONFIGURED: strings.errors.storageNotConfigured,
+  INVALID_IMAGE_ORDER: strings.images.orderChanged,
   PROFILE_NOT_FOUND: strings.errors.profileNotFound,
 };
 

@@ -65,6 +65,7 @@ export function NewProjectPage() {
             categories={categories}
             technologies={technologies}
             onUpdated={() => {}}
+            onImages={() => {}}
             onStart={() => {}}
           />
         )}
@@ -120,6 +121,9 @@ function ProjectEditor({ id }: { id: number }) {
                 categories={categories}
                 technologies={technologies}
                 onUpdated={(updated) => client.setQueryData(queryKey, updated)}
+                onImages={(images) =>
+                  client.setQueryData<AdminProject>(queryKey, (old) => old && { ...old, images })
+                }
                 onStart={clear}
               />
             )}

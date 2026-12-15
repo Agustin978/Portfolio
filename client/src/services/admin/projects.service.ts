@@ -1,4 +1,5 @@
 import { adminClient } from './adminClient';
+import type { AdminImage } from './images.service';
 
 export type PublicationStatus = 'draft' | 'published';
 
@@ -37,14 +38,7 @@ export interface AdminProjectRow {
   updatedAt: string;
 }
 
-export interface AdminProjectImage {
-  id: number;
-  url: string;
-  width: number;
-  height: number;
-  altEs: string | null;
-  altEn: string | null;
-  sortOrder: number;
+export interface AdminProjectImage extends AdminImage {
   isCover: boolean;
 }
 

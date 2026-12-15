@@ -4,6 +4,7 @@ import { canRetry } from '../../../lib/apiErrors';
 import type { AdminCategory } from '../../../services/admin/categories.service';
 import {
   createProject,
+  getAdminProject,
   updateProject,
   type AdminProject,
   type ProjectInput,
@@ -23,6 +24,7 @@ import { useLeave } from '../forms/useLeave';
 import { strings } from '../strings';
 import { ErrorSummary } from '../ui/ErrorSummary';
 import { Notice, useNotice } from '../ui/Notice';
+import { ImageManager } from '../images/ImageManager';
 import { ImagesSection } from './ImagesSection';
 import { LIST_PATH, RESOURCE } from './lookups';
 import { ProjectActions, type Problem } from './ProjectActions';
@@ -49,6 +51,8 @@ interface ProjectFormProps {
   technologies: AdminTechnology[];
   // Puts the result of an action in the query that "project" comes from.
   onUpdated: (updated: AdminProject) => void;
+  // The same, for a new list of images.
+  onImages: (images: AdminProject['images']) => void;
   // Any action starts: clears the notice that the screen opened with.
   onStart: () => void;
 }
@@ -58,10 +62,12 @@ export function ProjectForm({
   categories,
   technologies,
   onUpdated,
+  onImages,
   onStart,
 }: ProjectFormProps) {
   const client = useQueryClient();
   const imagesId = useId();
+  const [imagesDirty, setImagesDirty] = useState(false);
   const { notice, notify, clear } = useNotice();
   const noticeBox = useRef<HTMLDivElement>(null);
   // For the same reason as in FormAlert.
@@ -210,6 +216,7 @@ export function ProjectForm({
 
       <AdminForm
         form={form}
+        alsoDirty={imagesDirty}
         submitLabel={project ? strings.form.save : texts.createDraft}
         notice={
           <>
@@ -311,7 +318,36 @@ export function ProjectForm({
         </BilingualFields>
       </AdminForm>
 
-      <ImagesSection id={imagesId} images={project?.images ?? null} />
+      {project ? (
+        <ImageManager
+          owner="projects"
+          ownerId={project.id}
+          headingId={imagesId}
+          images={project.images}
+          keepsLastImage={project.status === 'published' && project.deactivatedAt === null}
+          onImages={(images) => {
+            onImages(images);
+            // Only the public site shows images. Asking for this project again would be a waste:
+            // the answer already says what changed.
+            void client.invalidateQueries({
+              predicate: ({ queryKey }) => queryKey[0] !== ADMIN_KEY,
+            });
+          }}
+          reload={async () => {
+            try {
+              const fresh = await getAdminProject(project.id);
+              onUpdated(fresh);
+              return fresh.images;
+            } catch {
+              return undefined;
+            }
+          }}
+          onGone={gone}
+          onDirtyChange={setImagesDirty}
+        />
+      ) : (
+        <ImagesSection id={imagesId} />
+      )}
     </>
   );
 }

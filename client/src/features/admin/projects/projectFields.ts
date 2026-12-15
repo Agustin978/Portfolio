@@ -24,9 +24,13 @@ export const projectSchema = z
     endedAt: optionalDate,
     repoUrl: optionalUrl,
     liveUrl: optionalUrl,
-    technologyIds: z
-      .array(z.number())
-      .max(PROJECT_LIMITS.technologies, texts.tooManyTechnologies(PROJECT_LIMITS.technologies)),
+    // Not z.array: zod puts its code in the chunk that the public contact form shares with the
+    // panel, about 5 kB the site would download for nothing. The panel builds this value itself,
+    // always as a list of ids; the server checks it in full.
+    technologyIds: z.custom<number[]>(
+      (ids) => Array.isArray(ids) && ids.length <= PROJECT_LIMITS.technologies,
+      texts.tooManyTechnologies(PROJECT_LIMITS.technologies),
+    ),
     titleEs: optionalText(PROJECT_LIMITS.title),
     summaryEs: optionalText(PROJECT_LIMITS.summary),
     descriptionEs: optionalText(PROJECT_LIMITS.description),

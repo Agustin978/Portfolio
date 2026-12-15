@@ -1,3 +1,5 @@
+import { MAX_IMAGE_MB, MAX_IMAGES, MAX_MEGAPIXELS } from './images/limits';
+
 // Every text of the panel. It is only in Spanish, so it stays out of i18next: the public site does
 // not download it and the es/en parity test does not apply.
 export const strings = {
@@ -241,10 +243,63 @@ export const strings = {
     reactivated: (name: string) => `Se reactivó «${name}».`,
     images: 'Imágenes',
     imagesAfterSaving: 'Guardá el proyecto para poder subir imágenes',
-    imagesCount: (count: number) => `Imágenes: ${count}.`,
-    hasCover: 'Tiene portada.',
-    hasNoCover: 'No tiene portada.',
-    imagesPending: 'Todavía no se pueden administrar desde el panel.',
+  },
+  images: {
+    title: 'Imágenes',
+    count: (count: number, max: number) => `${count} de ${max}`,
+    choose: 'Agregar imágenes',
+    chooseHint: `JPEG, PNG o WebP, de hasta ${MAX_IMAGE_MB} MB y ${MAX_MEGAPIXELS} megapíxeles cada una. Se suben de a una, en el orden en que las elijas, y se guardan solas.`,
+    empty: 'Todavía no hay imágenes.',
+    emptyCover: 'Todavía no hay imágenes. La primera que subas va a ser la portada.',
+    full: `Ya tiene las ${MAX_IMAGES} imágenes posibles. Para agregar otra, quitá alguna.`,
+    waitUploads:
+      'Esperá a que terminen las subidas para ordenar, cambiar la portada o quitar imágenes.',
+    uploads: 'Subidas',
+    states: { queued: 'En cola', uploading: 'Subiendo…', done: 'Lista', failed: 'Error' },
+    uploaded: (name: string) => `Se subió «${name}».`,
+    uploadTimeout:
+      'El servidor tardó demasiado. Revisá si la imagen ya aparece en la lista antes de reintentar.',
+    retryItem: (name: string) => `Reintentar ${name}`,
+    discard: 'Descartar',
+    discardItem: (name: string) => `Descartar ${name}`,
+    tooHeavy: (megabytes: string) =>
+      `Pesa ${megabytes} MB y el máximo es ${MAX_IMAGE_MB} MB. Achicala o comprimila antes de subirla.`,
+    tooManyPixels: (megapixels: string, width: number, height: number) =>
+      `Tiene ${megapixels} megapíxeles (${width} × ${height}) y el máximo es ${MAX_MEGAPIXELS}. Achicala antes de subirla.`,
+    unsupported: 'Formato no admitido (JPEG, PNG o WebP)',
+    limit: `Se alcanzó el máximo de ${MAX_IMAGES} imágenes`,
+    name: (position: number) => `imagen ${position}`,
+    position: (position: number, total: number) => `Imagen ${position} de ${total}`,
+    cover: 'Portada',
+    noAlt: 'Sin texto alternativo',
+    altEs: 'Texto alternativo (español)',
+    altEn: 'Alternative text (English)',
+    altHint: 'Describe la imagen para quien no la ve. Si queda vacío, el sitio usa el título.',
+    saveAlt: 'Guardar textos',
+    altSaved: 'Se guardaron los textos.',
+    moveBefore: 'Mover antes',
+    moveAfter: 'Mover después',
+    moveBeforeItem: (name: string) => `Mover antes la ${name}`,
+    moveAfterItem: (name: string) => `Mover después la ${name}`,
+    moved: (position: number, total: number) =>
+      `Imagen movida a la posición ${position} de ${total}`,
+    useAsCover: 'Usar como portada',
+    useAsCoverItem: (name: string) => `Usar como portada la ${name}`,
+    isCover: 'Es la portada. Elegí otra para cambiarla',
+    coverChanged: (position: number) => `La imagen ${position} es la nueva portada.`,
+    remove: 'Quitar imagen',
+    removeItem: (position: number) => `Quitar imagen ${position}`,
+    removeTitle: (name: string, alt: string | null) =>
+      alt ? `Quitar la ${name} («${alt}»)` : `Quitar la ${name}`,
+    removeBody: (owner: 'projects' | 'experiences') =>
+      `Se quita de ${owner === 'projects' ? 'este proyecto' : 'esta experiencia'} y se borra el archivo si no se usa en otro lado.`,
+    removed: (position: number) => `Se quitó la imagen ${position}.`,
+    removedNewCover: (position: number, cover: number) =>
+      `Se quitó la imagen ${position}. La portada ahora es la imagen ${cover}.`,
+    lastImage:
+      'No se puede quitar la última imagen de un proyecto publicado y activo. Antes despublicalo o desactivalo',
+    orderChanged:
+      'Las imágenes cambiaron en otra pestaña o ventana. Se recargó la lista: probá de nuevo.',
   },
   home: {
     body: 'Elegí una sección del menú para empezar.',
@@ -282,6 +337,15 @@ export const strings = {
     socialLinkNotFound: 'Esta red ya no existe',
     messageNotFound: 'Este mensaje ya no existe',
     imageNotFound: 'Esta imagen ya no existe',
+    coverRequired:
+      'No se puede quitar la última imagen de un proyecto publicado y activo. Antes despublicalo o desactivalo',
+    cannotUnsetCover: 'El proyecto necesita una portada. Para cambiarla, elegí otra imagen',
+    coverConflict: 'La portada cambió al mismo tiempo. Revisá las imágenes y probá de nuevo',
+    imageLimit: `Se alcanzó el máximo de ${MAX_IMAGES} imágenes`,
+    imageTooLarge: `La imagen es demasiado grande (máximo ${MAX_IMAGE_MB} MB y ${MAX_MEGAPIXELS} megapíxeles)`,
+    unsupportedImage: 'Formato no admitido (JPEG, PNG o WebP)',
+    imageUploadFailed: 'No se pudo subir la imagen. Probá de nuevo',
+    storageNotConfigured: 'El almacenamiento de imágenes no está configurado en este entorno',
     profileNotFound: 'El perfil todavía no existe: hay que correr el seed',
   },
 } as const;
