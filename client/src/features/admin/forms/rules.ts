@@ -39,6 +39,11 @@ export const optionalDate = z
   .refine((value) => value === '' || parseIsoDate(value) !== null, strings.form.date)
   .transform(emptyToNull);
 
+export const requiredDate = z
+  .string()
+  .min(1, strings.form.required)
+  .refine((value) => value === '' || parseIsoDate(value) !== null, strings.form.date);
+
 // Lowercase, as the server stores it. Otherwise a capital letter would look like a change.
 export const optionalEmail = text(EMAIL_MAX)
   .toLowerCase()
