@@ -8,6 +8,8 @@ export const SLUG_MAX = 80;
 export const URL_MAX = 2048;
 export const EMAIL_MAX = 254;
 export const SORT_ORDER_LIMIT = 1_000_000;
+// Characters of the longest valid order, "-1000000".
+export const SORT_ORDER_MAX_LENGTH = String(-SORT_ORDER_LIMIT).length;
 
 const text = (max: number) => z.string().trim().max(max, strings.form.tooLong(max));
 const emptyToNull = (value: string) => (value === '' ? null : value);

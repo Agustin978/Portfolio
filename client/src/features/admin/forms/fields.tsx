@@ -3,6 +3,7 @@ import type { FieldValues, Path } from 'react-hook-form';
 import { strings } from '../strings';
 import { FormField } from '../ui/FormField';
 import { inputClassName } from '../ui/styles';
+import { SORT_ORDER_MAX_LENGTH } from './rules';
 import type { AdminFormState } from './useAdminForm';
 
 interface FieldProps<Fields extends FieldValues> {
@@ -12,8 +13,10 @@ interface FieldProps<Fields extends FieldValues> {
 }
 
 interface TextFieldProps<Fields extends FieldValues> extends FieldProps<Fields> {
-  // The limit of the text. Shows the counter.
+  // The limit of the text, always the same constant as the field's rule: it is the maxLength of
+  // the control, and it shows the counter unless counter is false.
   max?: number;
+  counter?: boolean;
   required?: boolean;
   // Makes it a textarea with that many rows.
   rows?: number;
@@ -32,6 +35,7 @@ export function TextField<Fields extends FieldValues>({
   name,
   hint,
   max,
+  counter = true,
   required = false,
   rows,
   type = 'text',
@@ -41,8 +45,9 @@ export function TextField<Fields extends FieldValues>({
   readOnly = false,
 }: TextFieldProps<Fields>) {
   const listId = useId();
+  const value = String(form.watch(name) ?? '');
   // Without the spaces around it, which are not saved and do not count towards the limit.
-  const length = String(form.watch(name) ?? '').trim().length;
+  const length = value.trim().length;
 
   return (
     <FormField
@@ -51,12 +56,15 @@ export function TextField<Fields extends FieldValues>({
       error={form.errorOf(name)}
       hint={hint}
       required={required}
-      counter={max === undefined ? undefined : { length, max }}
+      counter={max === undefined || !counter ? undefined : { length, max }}
+      // What the browser stops at counts every character, spaces included.
+      limit={max === undefined ? undefined : { reached: value.length >= max, max }}
     >
       {(a11y) =>
         rows ? (
           <textarea
             rows={rows}
+            maxLength={max}
             className={`${inputClassName} resize-y py-3 leading-normal`}
             {...a11y}
             {...form.register(name)}
@@ -69,6 +77,7 @@ export function TextField<Fields extends FieldValues>({
               list={suggestions && listId}
               autoComplete="off"
               readOnly={readOnly}
+              maxLength={max}
               {...(technical ? { spellCheck: false, autoCapitalize: 'none' } : {})}
               className={`${inputClassName} read-only:bg-subtle`}
               {...a11y}
@@ -166,6 +175,9 @@ export function SortOrderField<Fields extends FieldValues & { sortOrder: string 
       form={form}
       name={'sortOrder' as Path<Fields>}
       inputMode="numeric"
+      max={SORT_ORDER_MAX_LENGTH}
+      // A counter for eight digits would only add noise.
+      counter={false}
       hint={strings.fields.sortOrderHint}
       required
       technical

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { strings } from '../strings';
 
 export interface FieldA11y {
   id: string;
@@ -14,7 +15,11 @@ interface FormFieldProps {
   error?: string;
   hint?: string;
   required?: boolean;
+  // Shown as "n/max", and read with the field (aria-describedby), never on each key.
   counter?: { length: number; max: number };
+  // The control has reached its maxLength: the browser cuts what is typed or pasted beyond it
+  // without a word, so this says it once, politely.
+  limit?: { reached: boolean; max: number };
   // Receives what ties the control to its label, hint, counter and error.
   children: (a11y: FieldA11y) => ReactNode;
 }
@@ -28,6 +33,7 @@ export function FormField({
   hint,
   required = false,
   counter,
+  limit,
   children,
 }: FormFieldProps) {
   const errorId = `${id}-error`;
@@ -57,6 +63,19 @@ export function FormField({
       {counter && (
         <p id={counterId} className="m-0 font-mono text-[13px] text-muted">
           {counter.length}/{counter.max}
+        </p>
+      )}
+      {limit && (
+        // Always in the page, empty until the limit is reached: a live region that appears with its
+        // text already inside is not announced. While empty it takes no room (sr-only), but stays
+        // in the accessibility tree.
+        <p
+          role="status"
+          aria-atomic="true"
+          lang="es"
+          className="m-0 text-sm leading-normal text-muted empty:sr-only"
+        >
+          {limit.reached ? strings.form.maxReached(limit.max) : ''}
         </p>
       )}
       {error && (

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminCategory } from '../../src/services/admin/categories.service';
@@ -316,8 +316,17 @@ describe('images of a project', () => {
     it('keeps the limit of 300', async () => {
       const api = await open();
       const field = within(card(2)).getByLabelText('Texto alternativo (español)');
+      // The field itself stops at the limit, and says so.
       await userEvent.click(field);
       await userEvent.paste('a'.repeat(301));
+      expect(field).toHaveValue('a'.repeat(300));
+      expect(within(card(2)).getByText('Llegaste al máximo de 300 caracteres.')).toHaveAttribute(
+        'role',
+        'status',
+      );
+
+      // And if a longer text gets there anyway, the rule still stops it.
+      fireEvent.change(field, { target: { value: 'a'.repeat(301) } });
       await userEvent.click(within(card(2)).getByRole('button', { name: 'Guardar textos' }));
 
       expect(

@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import { EMAIL_MAX } from '../forms/rules';
 import { strings } from '../strings';
 
-// Same limits as loginBody and normalizedEmail on the server, which validates again.
-export const EMAIL_MAX = 254;
+export { EMAIL_MAX };
+
+// Same limits as loginBody and normalizedEmail on the server, which validates again. The password
+// has no maxLength in its field: cutting what is pasted would change it without a word.
 export const PASSWORD_MAX = 256;
 
 export const loginSchema = z.object({

@@ -81,6 +81,7 @@ export const strings = {
     dateOrder: 'No puede ser anterior al inicio.',
     incomplete: 'Incompleto',
     gone: (id: number) => `Ya no existe (n.º ${id})`,
+    maxReached: (max: number) => `Llegaste al máximo de ${max} caracteres.`,
     noTechnologies: 'Todavía no hay tecnologías. Se crean en «Tecnologías».',
     tooManyTechnologies: (max: number) => `Podés elegir hasta ${max} tecnologías.`,
   },

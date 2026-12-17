@@ -11,7 +11,7 @@ import { strings } from '../strings';
 import { ErrorSummary } from '../ui/ErrorSummary';
 import { FormField } from '../ui/FormField';
 import { inputClassName } from '../ui/styles';
-import { loginSchema, type LoginFields } from './loginSchema';
+import { EMAIL_MAX, loginSchema, type LoginFields } from './loginSchema';
 
 interface LoginFormProps {
   submitLabel: string;
@@ -44,6 +44,7 @@ export function LoginForm({
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, submitCount },
   } = useForm<LoginFields>({
     resolver: zodResolver(loginSchema),
@@ -81,13 +82,20 @@ export function LoginForm({
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       <ErrorSummary errors={summary} attempt={submitCount} />
 
-      <FormField id={emailId} label={strings.login.email} error={errors.email?.message} required>
+      <FormField
+        id={emailId}
+        label={strings.login.email}
+        error={errors.email?.message}
+        required
+        limit={{ reached: watch('email').length >= EMAIL_MAX, max: EMAIL_MAX }}
+      >
         {(a11y) => (
           <input
             type="email"
             autoComplete="username"
             inputMode="email"
             spellCheck={false}
+            maxLength={EMAIL_MAX}
             className={inputClassName}
             {...a11y}
             {...register('email')}
