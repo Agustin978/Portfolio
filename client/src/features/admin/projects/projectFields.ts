@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import type { AdminProject, ProjectInput } from '../../../services/admin/projects.service';
-import { optionalDate, optionalText, optionalUrl, slugRule, sortOrderRule } from '../forms/rules';
+import {
+  optionalDate,
+  optionalText,
+  optionalUrl,
+  slugRule,
+  sortIds,
+  sortOrderRule,
+  technologyIdsRule,
+} from '../forms/rules';
 import { strings } from '../strings';
 
 const texts = strings.projects;
@@ -10,7 +18,6 @@ export const PROJECT_LIMITS = {
   title: 160,
   summary: 400,
   description: 8000,
-  technologies: 100,
 } as const;
 
 export const projectSchema = z
@@ -24,13 +31,7 @@ export const projectSchema = z
     endedAt: optionalDate,
     repoUrl: optionalUrl,
     liveUrl: optionalUrl,
-    // Not z.array: zod puts its code in the chunk that the public contact form shares with the
-    // panel, about 5 kB the site would download for nothing. The panel builds this value itself,
-    // always as a list of ids; the server checks it in full.
-    technologyIds: z.custom<number[]>(
-      (ids) => Array.isArray(ids) && ids.length <= PROJECT_LIMITS.technologies,
-      texts.tooManyTechnologies(PROJECT_LIMITS.technologies),
-    ),
+    technologyIds: technologyIdsRule,
     titleEs: optionalText(PROJECT_LIMITS.title),
     summaryEs: optionalText(PROJECT_LIMITS.summary),
     descriptionEs: optionalText(PROJECT_LIMITS.description),
@@ -71,10 +72,6 @@ export const PUBLISHED_FIELDS = {
 } as const;
 
 export const isBlank = (value: string | null) => (value ?? '').trim() === '';
-
-// The ids have no order of their own. Always sorting them keeps the order in which they were
-// ticked, or came from the server, from looking like a change.
-export const sortIds = (ids: readonly number[]) => [...ids].sort((a, b) => a - b);
 
 // The project as the form compares it.
 export const toSaved = (project: AdminProject): AdminProject => ({

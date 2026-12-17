@@ -15,6 +15,8 @@ const BY_CODE: Record<string, string> = {
   // Only when the server does not name any field the form has.
   INCOMPLETE_TRANSLATION: strings.projects.missingUnknown,
   EXPERIENCE_NOT_FOUND: strings.errors.experienceNotFound,
+  EXPERIENCE_ALREADY_DEACTIVATED: strings.errors.experienceDeactivated,
+  EXPERIENCE_NOT_DEACTIVATED: strings.errors.experienceActive,
   CATEGORY_NOT_FOUND: strings.errors.categoryNotFound,
   TECHNOLOGY_NOT_FOUND: strings.errors.technologyNotFound,
   SOCIAL_LINK_NOT_FOUND: strings.errors.socialLinkNotFound,
@@ -54,7 +56,13 @@ export const hasCode = (error: unknown, ...codes: string[]) =>
 
 // The record is already in the state that was asked for: what is on screen is out of date.
 export const isOutdated = (error: unknown) =>
-  hasCode(error, 'PROJECT_ALREADY_DEACTIVATED', 'PROJECT_NOT_DEACTIVATED');
+  hasCode(
+    error,
+    'PROJECT_ALREADY_DEACTIVATED',
+    'PROJECT_NOT_DEACTIVATED',
+    'EXPERIENCE_ALREADY_DEACTIVATED',
+    'EXPERIENCE_NOT_DEACTIVATED',
+  );
 
 // The fields that are missing to publish, or null if the error is about something else.
 export function missingToPublish(error: unknown): string[] | null {

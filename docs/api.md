@@ -458,6 +458,7 @@ Mismos verbos y reglas que los proyectos (sin DELETE). Item de **lista**:
 
 La lista de administración no trae `images`. Las experiencias no tienen portada: sus imágenes no llevan `isCover`.
 
+- Límites de texto, en caracteres: `company`, `location`, `roleEs` y `roleEn` 120; `descriptionEs` y `descriptionEn` 4000; `companyUrl` 2048.
 - Crear: solo `company` y `startDate` son obligatorios. Para publicar deben estar completos `roleEs/En` y `descriptionEs/En` (`422 INCOMPLETE_TRANSLATION`).
 - `endDate` anterior a `startDate` da `400` (se compara con la fecha guardada si el PATCH manda solo una).
 - Las listas se ordenan igual que la API pública (actuales primero, luego `startDate` descendente, luego `id`). `sortOrder` se guarda y se devuelve, pero hoy no cambia el orden.

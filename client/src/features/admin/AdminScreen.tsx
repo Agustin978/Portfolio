@@ -6,6 +6,8 @@ import { ProfilePage } from './catalog/ProfilePage';
 import { SocialLinksPage } from './catalog/SocialLinksPage';
 import { TechnologiesPage } from './catalog/TechnologiesPage';
 import { DashboardPage } from './dashboard/DashboardPage';
+import { EditExperiencePage, NewExperiencePage } from './experiences/ExperienceEditor';
+import { ExperiencesPage } from './experiences/ExperiencesPage';
 import { PendingPage } from './PendingPage';
 import { EditProjectPage, NewProjectPage } from './projects/ProjectEditor';
 import { ProjectsPage } from './projects/ProjectsPage';
@@ -16,9 +18,9 @@ const screens: Record<string, ComponentType> = {
   projects: ProjectsPage,
   'projects/new': NewProjectPage,
   'projects/:id': EditProjectPage,
-  experiences: PendingPage,
-  'experiences/new': PendingPage,
-  'experiences/:id': PendingPage,
+  experiences: ExperiencesPage,
+  'experiences/new': NewExperiencePage,
+  'experiences/:id': EditExperiencePage,
   categories: CategoriesPage,
   technologies: TechnologiesPage,
   'social-links': SocialLinksPage,
