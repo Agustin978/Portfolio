@@ -8,7 +8,7 @@ import type {
 import {
   optionalDate,
   optionalText,
-  optionalUrl,
+  optionalUrlOf,
   requiredDate,
   requiredText,
   sortIds,
@@ -21,6 +21,8 @@ const texts = strings.experiences;
 // Same limits as server/src/modules/experiences/experiences.schemas.ts.
 export const EXPERIENCE_LIMITS = {
   company: 120,
+  // Shorter than the server's 2048 for now: the server follows in its own PR.
+  companyUrl: 120,
   location: 120,
   role: 120,
   description: 4000,
@@ -30,7 +32,7 @@ export const EXPERIENCE_LIMITS = {
 export const experienceSchema = z
   .object({
     company: requiredText(EXPERIENCE_LIMITS.company),
-    companyUrl: optionalUrl,
+    companyUrl: optionalUrlOf(EXPERIENCE_LIMITS.companyUrl),
     location: optionalText(EXPERIENCE_LIMITS.location),
     startDate: requiredDate,
     endDate: optionalDate,

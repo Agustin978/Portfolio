@@ -15,7 +15,6 @@ import { AdminForm } from '../forms/AdminForm';
 import { BilingualFields, FieldGroup } from '../forms/FieldGroup';
 import { TextField } from '../forms/fields';
 import { FormAlert } from '../forms/FormAlert';
-import { URL_MAX } from '../forms/rules';
 import { changedFields } from '../forms/saveChanges';
 import { TechnologiesField } from '../forms/TechnologiesField';
 import { useAdminForm, type AdminFormState } from '../forms/useAdminForm';
@@ -227,7 +226,7 @@ export function ExperienceForm({
             name="companyUrl"
             type="url"
             inputMode="url"
-            max={URL_MAX}
+            max={EXPERIENCE_LIMITS.companyUrl}
             technical
           />
           <TextField form={form} name="location" max={EXPERIENCE_LIMITS.location} />

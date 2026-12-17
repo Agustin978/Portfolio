@@ -29,9 +29,12 @@ export const slugRule = requiredText(SLUG_MAX).regex(
 export const urlRule = requiredText(URL_MAX).refine(isHttpUrl, strings.form.url);
 
 // refine, not a union with "": a union would replace our text with a generic one.
-export const optionalUrl = text(URL_MAX)
-  .refine((value) => value === '' || isHttpUrl(value), strings.form.url)
-  .transform(emptyToNull);
+export const optionalUrlOf = (max: number) =>
+  text(max)
+    .refine((value) => value === '' || isHttpUrl(value), strings.form.url)
+    .transform(emptyToNull);
+
+export const optionalUrl = optionalUrlOf(URL_MAX);
 
 // YYYY-MM-DD, as date inputs give it and the server stores it.
 export const optionalDate = z
